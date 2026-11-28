@@ -174,7 +174,7 @@ Installation registers T3 providers for Claude personal, work subscription, and 
 | Claude Code | `claude/CLAUDE.md` | `~/.claude-{personal,subscription,foundry}/CLAUDE.md` |
 | Codex | `global/AGENTS.md` | `~/.codex/AGENTS.md` |
 | Copilot CLI | `global/AGENTS.md` | `~/.copilot/copilot-instructions.md` |
-| Antigravity CLI (`agy`) | `global/AGENTS.md` | `~/.gemini/GEMINI.md` |
+| Antigravity CLI (`agy`) | `global/AGENTS.md` | `~/.gemini/GEMINI.md` and each T3 Antigravity provider's `GEMINI.md` |
 
 Edit root `AGENTS.md` for repository guidance and `global/AGENTS.md` for the single shared policy. `claude/CLAUDE.md` contains only `@AGENTS.md`. Its sibling `claude/AGENTS.md` and the other tool instruction sources are symlinks to the shared policy. `./install.sh link` links the Codex, Copilot, and Antigravity files and backs up anything already there, then links each Claude profile's `CLAUDE.md` and `AGENTS.md` and skips a path that is not already a link. Start a new tool session to reload them.
 
