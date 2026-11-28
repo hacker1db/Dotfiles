@@ -24,7 +24,16 @@ done
 title "Linking agent instructions"
 typeset instructions="$DOTFILES/global/AGENTS.md"
 [[ -f "$instructions" ]] || { error "Missing instruction source: $instructions"; exit 1 }
-for destination in "$HOME/.codex/AGENTS.md" "$HOME/.copilot/copilot-instructions.md" "$HOME/.gemini/GEMINI.md"; do
+typeset -a instruction_destinations=(
+    "$HOME/.codex/AGENTS.md"
+    "$HOME/.copilot/copilot-instructions.md"
+    "$HOME/.gemini/GEMINI.md"
+)
+typeset t3_agy_dir
+for t3_agy_dir in "$HOME"/.t3/userdata/providers/antigravity/*(N/); do
+    instruction_destinations+=("$t3_agy_dir/GEMINI.md")
+done
+for destination in "${instruction_destinations[@]}"; do
     if [[ -e "$destination" && "$instructions" -ef "$destination" ]]; then
         print "Instruction file already linked: $destination"
         continue
@@ -57,12 +66,17 @@ else
         destination="$destination/settings.json"
         mkdir -p "${destination:h}"
         [[ -s "$destination" ]] || print '{}' > "$destination"
-        if agy_merged="$(jq -s '.[0] as $l | .[1] as $t | ($l * $t)
+        if agy_merged="$(jq -s --arg home "$HOME" '
+            def expand_home:
+                if startswith("read_file(~/") then "read_file(" + $home + "/" + .[12:]
+                elif startswith("write_file(~/") then "write_file(" + $home + "/" + .[13:]
+                else . end;
+            .[0] as $l | .[1] as $t | ($l * $t)
             | reduce ("allow", "ask", "deny") as $k (.;
                 if $t.permissions[$k] then
-                    .permissions[$k] = (($l.permissions[$k] // []) + $t.permissions[$k] | unique)
+                    .permissions[$k] = (($l.permissions[$k] // []) + $t.permissions[$k] | map(expand_home) | unique)
                 else . end)' "$destination" "$agy_settings")"; then
-            print -r -- "$agy_merged" > "$destination"
+            print -r -- "$agy_merged" > "$destination.tmp" && chmod 600 "$destination.tmp" && mv -f "$destination.tmp" "$destination"
             print "Merged Antigravity settings into $destination"
         else
             warning "Could not merge Antigravity settings into $destination"
