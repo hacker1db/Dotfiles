@@ -36,6 +36,7 @@ Several agents and terminals share each machine's checkouts, and `main` must alw
 - When already on a feature branch, keep the change on that branch and its existing checkout, even when the change is unrelated to the branch's original purpose. Do not create another branch or worktree for it. Start a new branch only when the user explicitly requests one, or when the change is a massive overhaul, a large rewrite, or a likely breaking change that should be reviewed on its own; say why when you do.
 - When starting from the default branch or a detached HEAD, create a new worktree and task branch with Worktrunk (`wt`) before editing. If `wt` is unavailable or the worktree cannot be created, stop and report the blocker; do not fall back to the default-branch checkout.
 - Resolve symlinks before writing. Never edit a default-branch checkout indirectly through a symlink or an installed configuration path.
+- Never push directly to `main`, `master`, or the repository's default branch, and never force push or delete a remote branch. Push only the feature branch, and land changes through a pull request. When the user explicitly asks for a direct push in this chat, do not run it; give the user the exact command to run themselves. Standing exceptions the user wrote down still apply (the vault's daily morning backup).
 - Preserve existing changes in every other checkout. Do not reset, stash, move, or overwrite unrelated work.
 - Load the `git-workflow` skill only when the user explicitly invokes it. These rules apply without it.
 
