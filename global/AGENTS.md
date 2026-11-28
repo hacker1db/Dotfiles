@@ -60,6 +60,7 @@ For in-scope requests (create, save, update, find, review, open, complete, archi
 
 These rules cut wasted work. They never waive a step required elsewhere in this policy or in a repository's instructions.
 
+- Do smart things.
 - Before editing, read the code you will change and whatever its behavior depends on.
 - Start with a targeted search. Widen it only when what you found leaves the behavior unclear.
 - Run independent lookups in one batch when the tool supports it.
