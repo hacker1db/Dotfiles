@@ -24,7 +24,16 @@ done
 title "Linking agent instructions"
 typeset instructions="$DOTFILES/global/AGENTS.md"
 [[ -f "$instructions" ]] || { error "Missing instruction source: $instructions"; exit 1 }
-for destination in "$HOME/.codex/AGENTS.md" "$HOME/.copilot/copilot-instructions.md" "$HOME/.gemini/GEMINI.md"; do
+typeset -a instruction_destinations=(
+    "$HOME/.codex/AGENTS.md"
+    "$HOME/.copilot/copilot-instructions.md"
+    "$HOME/.gemini/GEMINI.md"
+)
+typeset t3_agy_dir
+for t3_agy_dir in "$HOME"/.t3/userdata/providers/antigravity/*(N/); do
+    instruction_destinations+=("$t3_agy_dir/GEMINI.md")
+done
+for destination in "${instruction_destinations[@]}"; do
     if [[ -e "$destination" && "$instructions" -ef "$destination" ]]; then
         print "Instruction file already linked: $destination"
         continue
@@ -36,11 +45,19 @@ for destination in "$HOME/.codex/AGENTS.md" "$HOME/.copilot/copilot-instructions
     mkdir -p "${destination:h}"
     if [[ -e "$destination" || -L "$destination" ]]; then
         backup="$(backup_path "$destination")"
-        mv "$destination" "$backup"
+        if ! mv "$destination" "$backup"; then
+            error "Could not back up $destination"
+            LINK_FAILURE=1
+            continue
+        fi
         print "Preserved existing instruction file: $backup"
     fi
-    ln -s "$instructions" "$destination"
-    print "Linked $destination -> $instructions"
+    if ln -s "$instructions" "$destination"; then
+        print "Linked $destination -> $instructions"
+    else
+        error "Could not link $destination"
+        LINK_FAILURE=1
+    fi
 done
 
 title "Merging Antigravity settings"
@@ -48,7 +65,7 @@ title "Merging Antigravity settings"
 # merge the tracked keys into each machine-owned file instead of linking it.
 # T3 runs Antigravity with its own --gemini-dir, so its copies get the same keys.
 # Tracked permission rules are added to local ones, never replacing them.
-typeset agy_settings="$DOTFILES/gemini/antigravity-settings.json" agy_merged
+typeset agy_settings="$DOTFILES/antigravity/antigravity-settings.json" agy_merged
 if ! command -v jq >/dev/null 2>&1; then
     warning "jq not found; skipping Antigravity settings"
 else
@@ -57,13 +74,24 @@ else
         destination="$destination/settings.json"
         mkdir -p "${destination:h}"
         [[ -s "$destination" ]] || print '{}' > "$destination"
-        if agy_merged="$(jq -s '.[0] as $l | .[1] as $t | ($l * $t)
+        if agy_merged="$(jq -s --arg home "$HOME" '
+            def expand_home:
+                if startswith("read_file(~/") then "read_file(" + $home + "/" + .[12:]
+                elif startswith("write_file(~/") then "write_file(" + $home + "/" + .[13:]
+                else . end;
+            .[0] as $l | .[1] as $t | ($l * $t)
             | reduce ("allow", "ask", "deny") as $k (.;
                 if $t.permissions[$k] then
-                    .permissions[$k] = (($l.permissions[$k] // []) + $t.permissions[$k] | unique)
+                    .permissions[$k] = (($l.permissions[$k] // []) + $t.permissions[$k] | map(expand_home) | unique)
                 else . end)' "$destination" "$agy_settings")"; then
-            print -r -- "$agy_merged" > "$destination"
-            print "Merged Antigravity settings into $destination"
+            if [[ "$agy_merged" == "$(<"$destination")" ]]; then
+                print "Antigravity settings already merged: $destination"
+            elif print -r -- "$agy_merged" > "$destination.tmp" && chmod 600 "$destination.tmp" && mv -f "$destination.tmp" "$destination"; then
+                print "Merged Antigravity settings into $destination"
+            else
+                warning "Could not write Antigravity settings to $destination"
+                LINK_FAILURE=1
+            fi
         else
             warning "Could not merge Antigravity settings into $destination"
             LINK_FAILURE=1

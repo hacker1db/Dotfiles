@@ -1,0 +1,52 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/settings.json",
+  "agentMode": "auto",
+  "colorScheme": "tokyo night",
+  "enableTerminalSandbox": true,
+  "toolPermission": "proceed-in-sandbox",
+  "permissions": {
+    "allow": [
+      "mcp(t3-code/list_issues)"
+    ],
+    "ask": [
+      "command(git push)"
+    ],
+    "deny": [
+      "command(rm -rf /)",
+      "command(rm -rf ~)",
+      "command(rm -rf ~/)",
+      "command(rm -rf $HOME)",
+      "command(regex:rm (-[a-zA-Z]*r[a-zA-Z]*f[a-zA-Z]*|-[a-zA-Z]*f[a-zA-Z]*r[a-zA-Z]*) (/|/\\*|~/?|\\$HOME/?|\\$\\{HOME\\}/?|/(Users|home)/[^/]+/?))",
+      "command(regex:rm -r -f (/|/\\*|~/?|\\$HOME/?|\\$\\{HOME\\}/?|/(Users|home)/[^/]+/?))",
+      "command(regex:rm -f -r (/|/\\*|~/?|\\$HOME/?|\\$\\{HOME\\}/?|/(Users|home)/[^/]+/?))",
+      "command(git push --force)",
+      "command(git push -f)",
+      "command(git push --force-with-lease)",
+      "command(regex:git push .* (--force|-f|--force-with-lease))",
+      "command(regex:git push .* .* (--force|-f|--force-with-lease))",
+      "command(git reset --hard)",
+      "command(regex:git reset .* --hard)",
+      "command(sudo)",
+      "command(su)",
+      "command(dd)",
+      "command(regex:mkfs(\\..*)?)",
+      "command(fdisk)",
+      "command(shred)",
+      "command(diskutil eraseDisk)",
+      "command(diskutil eraseVolume)",
+      "read_file(~/.ssh)",
+      "read_file(~/.aws)",
+      "read_file(~/.gnupg)",
+      "read_file(~/.netrc)",
+      "read_file(~/.npmrc)",
+      "read_file(~/.pypirc)",
+      "read_file(~/.config/gh)",
+      "read_file(~/.config/op)",
+      "read_file(~/.config/gcloud)",
+      "read_file(~/.config/foundry-entra-proxy)",
+      "read_file(~/.localrc)",
+      "read_file(.env)",
+      "read_file(.env.local)"
+    ]
+  }
+}
