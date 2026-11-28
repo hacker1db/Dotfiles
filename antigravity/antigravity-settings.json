@@ -12,6 +12,8 @@
       "command(dd)",
       "command(diskutil eraseDisk)",
       "command(diskutil eraseVolume)",
+      "command(diskutil unmount)",
+      "command(diskutil unmountDisk)",
       "command(fdisk)",
       "command(git push --force)",
       "command(git push --force-with-lease)",
