@@ -43,7 +43,10 @@
       "read_file(~/.config/foundry-entra-proxy)",
       "read_file(~/.localrc)",
       "read_file(.env)",
-      "read_file(.env.local)"
+      "read_file(.env.local)",
+      "command(regex:git push .*(--delete|-d|--mirror|--prune)( |$).*)",
+      "command(regex:git push .* \\+[^ ]+.*)",
+      "command(regex:git push .* :[^ ]+.*)"
     ]
   }
 }
