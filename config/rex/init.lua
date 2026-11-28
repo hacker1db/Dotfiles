@@ -1175,7 +1175,3 @@ rex.bind("move/t", "pane.move_to_new_tab")
 rex.bind("move/=", "pane.balance")
 rex.bind("move/enter", "client.mode.exit")
 rex.bind("move/escape", "client.mode.exit")
-
-rex.set("resume.trust.nvim", {
-  command = { "nvim", "-S", rex.match.under("~/.local/state/nvim/sessions") },
-})
