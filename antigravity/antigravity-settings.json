@@ -8,6 +8,9 @@
     "allow": [
       "mcp(t3-code/list_issues)"
     ],
+    "ask": [
+      "command(git push)"
+    ],
     "deny": [
       "command(rm -rf /)",
       "command(rm -rf ~)",
@@ -31,7 +34,6 @@
       "command(shred)",
       "command(diskutil eraseDisk)",
       "command(diskutil eraseVolume)",
-      "command(diskutil unmount)",
       "read_file(~/.ssh)",
       "read_file(~/.aws)",
       "read_file(~/.gnupg)",

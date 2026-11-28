@@ -45,11 +45,19 @@ for destination in "${instruction_destinations[@]}"; do
     mkdir -p "${destination:h}"
     if [[ -e "$destination" || -L "$destination" ]]; then
         backup="$(backup_path "$destination")"
-        mv "$destination" "$backup"
+        if ! mv "$destination" "$backup"; then
+            error "Could not back up $destination"
+            LINK_FAILURE=1
+            continue
+        fi
         print "Preserved existing instruction file: $backup"
     fi
-    ln -s "$instructions" "$destination"
-    print "Linked $destination -> $instructions"
+    if ln -s "$instructions" "$destination"; then
+        print "Linked $destination -> $instructions"
+    else
+        error "Could not link $destination"
+        LINK_FAILURE=1
+    fi
 done
 
 title "Merging Antigravity settings"
@@ -57,7 +65,7 @@ title "Merging Antigravity settings"
 # merge the tracked keys into each machine-owned file instead of linking it.
 # T3 runs Antigravity with its own --gemini-dir, so its copies get the same keys.
 # Tracked permission rules are added to local ones, never replacing them.
-typeset agy_settings="$DOTFILES/gemini/antigravity-settings.json" agy_merged
+typeset agy_settings="$DOTFILES/antigravity/antigravity-settings.json" agy_merged
 if ! command -v jq >/dev/null 2>&1; then
     warning "jq not found; skipping Antigravity settings"
 else
@@ -76,8 +84,14 @@ else
                 if $t.permissions[$k] then
                     .permissions[$k] = (($l.permissions[$k] // []) + $t.permissions[$k] | map(expand_home) | unique)
                 else . end)' "$destination" "$agy_settings")"; then
-            print -r -- "$agy_merged" > "$destination.tmp" && chmod 600 "$destination.tmp" && mv -f "$destination.tmp" "$destination"
-            print "Merged Antigravity settings into $destination"
+            if [[ "$agy_merged" == "$(<"$destination")" ]]; then
+                print "Antigravity settings already merged: $destination"
+            elif print -r -- "$agy_merged" > "$destination.tmp" && chmod 600 "$destination.tmp" && mv -f "$destination.tmp" "$destination"; then
+                print "Merged Antigravity settings into $destination"
+            else
+                warning "Could not write Antigravity settings to $destination"
+                LINK_FAILURE=1
+            fi
         else
             warning "Could not merge Antigravity settings into $destination"
             LINK_FAILURE=1
