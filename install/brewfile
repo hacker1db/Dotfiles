@@ -423,8 +423,6 @@ cask "signal" if OS.mac?
 cask "spotify" if OS.mac?
 # Video game digital distribution service
 cask "steam" if OS.mac?
-# Minimal GUI for AI code agents
-cask "t3-code" if OS.mac?
 # To-do list
 cask "todoist-app" if OS.mac?
 # Tool to install Linux/BSD distributions to a partition or USB drive
