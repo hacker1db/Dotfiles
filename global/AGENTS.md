@@ -65,6 +65,16 @@ A user-facing plan is an implementation plan, project plan, investigation, migra
 
 For in-scope requests (create, save, update, find, review, open, complete, archive, publish), use the plan adapter: Codex `$plans`, Copilot `/plans`, Claude and others the `plan-manager` skill and `plan` CLI with `--json`. The library is `~/notes/SecondBrain/4.Resources/plans`; never create tool-specific copies. Never invent dashboard or hosted URLs, and return plan IDs. The skill owns the detailed steps.
 
+### Automation first
+
+The user does not want ClickOps. Changes made by hand in a portal, dashboard, or GUI drift, skip review, and must be repeated on every machine and environment.
+
+- Make every change through something that can be reviewed and run again: code, configuration in Git, infrastructure as code, a pipeline, or a CLI or API call.
+- When a task seems to need a portal or GUI, first find the CLI, API, Terraform provider, or config file that does the same thing, and use it.
+- When no automatable path exists, say so, give the exact manual steps, and propose how to automate it later. Never present a manual step as the default.
+- When a one-off step had to be done by hand, record it as code, such as a script, config entry, or runbook command, in the same change.
+- Make automation idempotent: running it again changes nothing that is already correct.
+
 ### Working efficiently
 
 These rules cut wasted work. They never waive a step required elsewhere in this policy or in a repository's instructions.
