@@ -83,7 +83,11 @@ else
             | reduce ("allow", "ask", "deny") as $k (.;
                 if $t.permissions[$k] then
                     .permissions[$k] = (($l.permissions[$k] // []) + $t.permissions[$k] | map(expand_home) | unique)
-                else . end)' "$destination" "$agy_settings")"; then
+                else . end)
+            | if .permissions.ask then
+                .permissions.ask -= ["command(git push)"]
+                | if .permissions.ask == [] then del(.permissions.ask) else . end
+            else . end' "$destination" "$agy_settings")"; then
             if [[ "$agy_merged" == "$(<"$destination")" ]]; then
                 print "Antigravity settings already merged: $destination"
             elif print -r -- "$agy_merged" > "$destination.tmp" && chmod 600 "$destination.tmp" && mv -f "$destination.tmp" "$destination"; then
