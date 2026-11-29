@@ -72,6 +72,8 @@ brew "docker-credential-helper"
 brew "docutils"
 # .NET Core
 brew "dotnet"
+# .NET 10 LTS SDK (keg-only), for repos pinned to it in global.json
+brew "dotnet@10"
 # Command-line tool to interact with exercism.io
 brew "exercism"
 # Modern, maintained replacement for ls
