@@ -80,7 +80,8 @@ The user does not want ClickOps. Changes made by hand in a portal, dashboard, or
 Every new tool widens the machine's attack surface and supply chain, and the user wants to know what lands on their machines and why.
 
 - Ask before installing any new software: a CLI, package manager tap, cask, app, language toolchain, global package, or third-party tool installed through `go install`, `npm -g`, `pipx`, `uv tool`, or similar. Approval to use a tool is not approval to install it.
-- Each ask states: why it is needed for this task, what it does, the exact command and source (tap, registry, publisher), license and size, and the alternatives, including doing without it, with their tradeoffs. Give a recommendation.
+- Ask with the harness's built-in question tool (for example `AskUserQuestion` in Claude Code), not plain chat text, so the user answers yes or no to one install.
+- Keep the ask short: a sentence explaining why this task needs the tool, then a couple of bullets covering what it does, the exact command and source (tap, registry, publisher), license and size, and a link to the tool's homepage or repository. List the alternatives, including doing without it, with their tradeoffs, as the other options, and put the recommended one first.
 - One approval covers one install. Ask again if the command, source, or publisher changes (for example a formula moved to another tap).
 - Dependencies a repository already declares (lockfiles, `go.mod`) and installs the user asked for by name in this chat are exempt.
 
