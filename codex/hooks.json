@@ -56,7 +56,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${DOTFILES:-$HOME/Developer/dotfiles}/bin/agent-secret-scan\""
+            "command": "sh \"${DOTFILES:-$HOME/Developer/dotfiles/main}/bin/agent-secret-scan\""
           }
         ]
       }
@@ -85,7 +85,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${DOTFILES:-$HOME/Developer/dotfiles}/bin/agent-secret-scan\""
+            "command": "sh \"${DOTFILES:-$HOME/Developer/dotfiles/main}/bin/agent-secret-scan\""
           }
         ]
       }
@@ -96,7 +96,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${DOTFILES:-$HOME/Developer/dotfiles}/bin/agent-secret-scan\""
+            "command": "sh \"${DOTFILES:-$HOME/Developer/dotfiles/main}/bin/agent-secret-scan\""
           }
         ]
       }

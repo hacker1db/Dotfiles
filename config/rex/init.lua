@@ -130,7 +130,7 @@ local exec_path = table.concat({
   "/opt/homebrew/bin",
   "/usr/local/bin",
   home .. "/.local/bin",
-  home .. "/Developer/dotfiles/bin",
+  home .. "/Developer/dotfiles/main/bin",
   home .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS",
   os.getenv("PATH") or "/usr/bin:/bin:/usr/sbin:/sbin",
 }, ":")

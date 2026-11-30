@@ -6,15 +6,16 @@ Personal macOS dotfiles: Zsh, Neovim, tmux, Ghostty, Git, and AI coding tool pro
 
 Every change keeps these true:
 
-1. **`main` always works.** Every machine runs whatever this checkout has checked out.
+1. **`main` always works.** Every machine runs the `main` worktree unless another checkout is selected.
 2. **Install steps are idempotent.** Running a step again changes nothing that is already correct.
 3. **The repository is machine-agnostic.** It installs unchanged on every machine.
 4. **No secrets on disk.** Keys and credentials live only in a password manager.
 
 ## Terms
 
-- **Checkout**: `~/Developer/dotfiles`, the single plain clone on each machine.
-- **Live configuration**: the installed links (`~/.zshrc`, `~/.config/*`, `~/.git-templates`, agent instruction files, and others) that point into the checkout.
+- **Checkout**: a worktree of the bare repository at `~/Developer/dotfiles` (`.bare` plus a `.git` file pointing at it). `~/Developer/dotfiles/main` is the production checkout; feature worktrees sit beside it.
+- **Selected checkout**: the checkout the installed links point at, `main` by default.
+- **Live configuration**: the installed links (`~/.zshrc`, `~/.config/*`, `~/.git-templates`, agent instruction files, and others) that point into the selected checkout.
 - **Machine-local**: untracked files that hold one machine's settings (see Machine-agnostic dotfiles).
 
 ## Layout
@@ -37,13 +38,17 @@ docs/         Integration guides
 
 ### Three ways to hurt the live machine
 
-1. **Switching branches.** The checked-out branch is the live configuration, so a switch changes every terminal and application at once. Ask before switching away from a branch with uncommitted changes, and switch back to `main` when testing is done.
+1. **Selecting a checkout.** `./install.sh use` (or `bin/dotfiles-use`) points the installed links at another worktree, which changes every terminal and application at once. Ask before running it, and switch back afterward with `dotfiles-use` from `~/Developer/dotfiles/main`. Never switch branches inside the `main` worktree.
 2. **Running `./install.sh`.** Every subcommand (`all`, `tools`, `link`, `theme apply`, and others) changes the live machine. Run it only when asked. To rehearse linking, use a throwaway home: `HOME=$(mktemp -d) zsh install/link.zsh`. It clones repositories, builds the plan CLI, and sets up the agent profiles in that home.
-3. **Writing through installed links.** An edit through `~/.config` or another link lands in the checkout, on whatever branch is checked out. Edit files in `~/Developer/dotfiles` only. Tools that write through the links, such as `Lazy sync` updating `lazy-lock.json`, change the checkout too.
+3. **Writing through installed links.** An edit through `~/.config` or another link lands in the selected checkout, `main` by default. Edit files in your feature worktree only. Tools that write through the links, such as `Lazy sync` updating `lazy-lock.json` or `install.sh theme apply`, change the selected checkout too.
 
 ### Branches
 
-The global branch rules apply, with one difference: the checkout is a plain clone, so do not create Worktrunk worktrees. On `main` or a detached HEAD, create a feature branch in place before editing any file: `git switch -c <branch> origin/main`. Use another base only when the user asks. Never edit or commit while `main` is checked out. Run commands from the repository root with repo-relative paths.
+The global branch rules apply. Never edit or commit in the `main` worktree.
+
+- Reuse the current feature branch and worktree unless the user explicitly requests a new branch. When starting from `main` or a detached HEAD, create a feature worktree with `wt switch -c <branch>`, based on `origin/main`. Use another base only when the user asks.
+- Remove worktrees with `wt remove` or `wt merge`. Their `pre-remove` hook (`.config/wt.toml`) points the machine back at `main` when the worktree being removed is selected. After removing one any other way, run `~/Developer/dotfiles/main/bin/dotfiles-use ~/Developer/dotfiles/main`.
+- Run every command from the worktree root with repo-relative paths. Paths under `~/Developer/dotfiles/main` validate `main`, not your changes.
 
 ### Machine-agnostic dotfiles
 

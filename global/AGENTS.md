@@ -40,7 +40,7 @@ Several agents and terminals share each machine's checkouts, and `main` must alw
 - Preserve existing changes in every other checkout. Do not reset, stash, move, or overwrite unrelated work.
 - Load the `git-workflow` skill only when the user explicitly invokes it. These rules apply without it.
 
-Exception: `~/Developer/dotfiles` is a plain clone with one checkout; its own AGENTS.md describes the in-place branch workflow. Never edit it while `main` is checked out.
+`~/Developer/dotfiles` is a bare repository whose production checkout is the `main/` worktree; its own AGENTS.md describes the worktree workflow and `install.sh use`. Never edit the `main/` worktree.
 
 ### Pull requests and issues
 
