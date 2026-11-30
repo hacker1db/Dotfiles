@@ -44,3 +44,6 @@ tmp
 _bmad/
 .agents/
 .skillctl.yaml
+
+# Google OAuth client JSON files (keep creds in 1Password)
+client_secret*.json
