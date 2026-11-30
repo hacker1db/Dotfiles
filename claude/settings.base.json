@@ -117,7 +117,7 @@
       }
     }
   },
-  "enabledMcpjsonServers": ["github", "playwright"],
+  "enabledMcpjsonServers": ["1password", "github", "playwright"],
   "plansDirectory": "~/notes/SecondBrain/4.Resources/plans",
   "effortLevel": "high",
   "theme": "dark-daltonized",
