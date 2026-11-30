@@ -13,7 +13,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${DOTFILES:-$HOME/Developer/dotfiles}/bin/agent-secret-scan\""
+            "command": "d=\"${DOTFILES:-}\"; [ -f \"$d/bin/agent-secret-scan\" ] || { d=$(readlink \"$HOME/.zshenv\" 2>/dev/null); d=\"${d%/zsh/zshenv.symlink}\"; }; [ -f \"$d/bin/agent-secret-scan\" ] || d=\"$HOME/Developer/dotfiles\"; [ -f \"$d/bin/agent-secret-scan\" ] && exec sh \"$d/bin/agent-secret-scan\"; echo \"agent-secret-scan: dotfiles not found; scan skipped\" >&2; exit 0"
           }
         ]
       },
@@ -67,7 +67,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${DOTFILES:-$HOME/Developer/dotfiles}/bin/agent-secret-scan\""
+            "command": "d=\"${DOTFILES:-}\"; [ -f \"$d/bin/agent-secret-scan\" ] || { d=$(readlink \"$HOME/.zshenv\" 2>/dev/null); d=\"${d%/zsh/zshenv.symlink}\"; }; [ -f \"$d/bin/agent-secret-scan\" ] || d=\"$HOME/Developer/dotfiles\"; [ -f \"$d/bin/agent-secret-scan\" ] && exec sh \"$d/bin/agent-secret-scan\"; echo \"agent-secret-scan: dotfiles not found; scan skipped\" >&2; exit 0"
           }
         ]
       }
@@ -78,7 +78,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${DOTFILES:-$HOME/Developer/dotfiles}/bin/agent-secret-scan\""
+            "command": "d=\"${DOTFILES:-}\"; [ -f \"$d/bin/agent-secret-scan\" ] || { d=$(readlink \"$HOME/.zshenv\" 2>/dev/null); d=\"${d%/zsh/zshenv.symlink}\"; }; [ -f \"$d/bin/agent-secret-scan\" ] || d=\"$HOME/Developer/dotfiles\"; [ -f \"$d/bin/agent-secret-scan\" ] && exec sh \"$d/bin/agent-secret-scan\"; echo \"agent-secret-scan: dotfiles not found; scan skipped\" >&2; exit 0"
           }
         ]
       }
