@@ -1,6 +1,10 @@
 {
   "mcpServers": {
-"playwright": {
+    "1password": {
+      "type": "stdio",
+      "command": "1password-mcp"
+    },
+    "playwright": {
       "type": "stdio",
       "command": "npx",
       "args": ["-y", "@playwright/mcp@0.0.85"]
