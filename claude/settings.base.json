@@ -13,7 +13,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${DOTFILES:-$HOME/Developer/dotfiles}/bin/agent-secret-scan\""
+            "command": "sh \"${DOTFILES:-$HOME/Developer/dotfiles/main}/bin/agent-secret-scan\""
           }
         ]
       },
@@ -67,7 +67,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${DOTFILES:-$HOME/Developer/dotfiles}/bin/agent-secret-scan\""
+            "command": "sh \"${DOTFILES:-$HOME/Developer/dotfiles/main}/bin/agent-secret-scan\""
           }
         ]
       }
@@ -78,7 +78,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${DOTFILES:-$HOME/Developer/dotfiles}/bin/agent-secret-scan\""
+            "command": "sh \"${DOTFILES:-$HOME/Developer/dotfiles/main}/bin/agent-secret-scan\""
           }
         ]
       }
@@ -207,7 +207,8 @@
       "Bash(curl *)",
       "Bash(wget *)",
       "Edit(~/notes/SecondBrain/**)",
-      "Edit(~/.git-templates/**)"
+      "Edit(~/.git-templates/**)",
+      "Edit(~/Developer/dotfiles/main/**)"
     ],
     "disableBypassPermissionsMode": "disable"
   }
