@@ -14,23 +14,35 @@ On a new machine, run:
 zsh -c "$(curl -fsSL https://raw.githubusercontent.com/hacker1db/Dotfiles/main/install.sh)"
 ```
 
-When `install.sh` runs outside a checkout, it clones the repository into `~/Developer/dotfiles`, then runs `~/Developer/dotfiles/install.sh all`. Pass a step to run it instead of `all`: `zsh -c "$(curl ...)" _ link`. On macOS it first checks for the Xcode Command Line Tools, which provide Git, and starts their installer if they are missing; run the command again once they finish. On Linux, `sh -c` or `bash -c` also work: a POSIX prologue installs zsh, Git, curl, and the Homebrew build prerequisites with apt, dnf, pacman, or zypper (through `sudo` unless run as root) when any are missing, then reruns the installer under zsh. Rerunning reuses an existing clone and skips steps already done, and it stops if `~/Developer/dotfiles` exists but is not a clone of this repository. Machines still on the older bare layout (`~/Developer/dotfiles/.bare` with a `main/` worktree) keep working: the bootstrap runs `main/install.sh` there.
+When `install.sh` runs outside a checkout, it clones the repository bare into `~/Developer/dotfiles` with a `main` worktree (the layout `bin/git-bare-clone` creates), then runs `~/Developer/dotfiles/main/install.sh all`. Pass a step to run it instead of `all`: `zsh -c "$(curl ...)" _ link`. On macOS it first checks for the Xcode Command Line Tools, which provide Git, and starts their installer if they are missing; run the command again once they finish. On Linux, `sh -c` or `bash -c` also work: a POSIX prologue installs zsh, Git, curl, and the Homebrew build prerequisites with apt, dnf, pacman, or zypper (through `sudo` unless run as root) when any are missing, then reruns the installer under zsh. Rerunning resumes an interrupted clone and skips steps already done, and it stops if `~/Developer/dotfiles/.bare` or `main` exists but is not this repository. If `~/Developer/dotfiles` is a plain clone of this repository, the bootstrap converts it to the bare layout: with no local changes or unpushed commits, it removes the old checkout (untracked files stay in place) and creates the `main` worktree; otherwise it stops and says what to move aside.
 
-The first clone uses HTTPS because no SSH agent is set up yet; the repository is public, so it needs no credentials. Once SSH works, switch its remote with `git -C ~/Developer/dotfiles remote set-url origin git@github.com:hacker1db/Dotfiles.git`. The installed links point at `~/Developer/dotfiles`, so the checked-out branch is the live configuration.
+The first clone uses HTTPS because no SSH agent is set up yet; the repository is public, so it needs no credentials. Once SSH works, switch its remote with `git -C ~/Developer/dotfiles remote set-url origin git@github.com:hacker1db/Dotfiles.git`. The installed links always point at `~/Developer/dotfiles/main`, and branch worktrees (`wt switch -c <branch>`) land beside it in `~/Developer/dotfiles/`.
 
 Each step under `install/` is one zsh script with the same name; `install.sh` runs them in order. The scripts change macOS preferences and configure applications, so review them before a full run. Every step resolves `DOTFILES` from the checkout that contains it, so a stale value from an older shell setup is ignored. `link` moves a regular-file `~/.zshrc` or `~/.zshenv` aside to a timestamped `.backup` before linking it (carry machine-specific settings over to `~/.localrc`). When run in a terminal, `all` and `link` finish by starting a fresh Zsh with `DOTFILES` cleared, so the current terminal picks up the new configuration.
 
-To try a change, switch branches in place; every terminal and application picks it up on its next reload:
+To try the configuration from a different worktree, select it explicitly:
 
 ```zsh
-cd ~/Developer/dotfiles
-git switch -c my-change origin/main
-exec zsh
+wt switch -c my-change
+./install.sh use
 ```
 
-Switch back with `git switch main && exec zsh`.
+`use` retargets existing configuration symlinks from the active checkout to the selected checkout, then opens a fresh Zsh automatically when run in a terminal. It preserves unmanaged files, checks replacement paths before changing links, and runs no package installs. Zsh derives `DOTFILES` from its selected configuration file. Other existing terminals need to reload; applications load the selected configuration when they next reload or restart. This selection applies across terminals. Keep the selected worktree until you switch away from it. Noninteractive invocations only update the links.
 
-`dotfiles-use [checkout]` (or `./install.sh use`) still retargets the installed links to another checkout, for example a separate clone. It preserves unmanaged files, checks replacement paths before changing links, runs no package installs, and copies generated agent profiles under `claude/.local` and `codex/.local` when the selected checkout lacks them. Links with no counterpart in the selected checkout are left alone and listed, so `install.sh link` can repair them.
+From the selected feature shell, switch back with:
+
+```zsh
+cd ~/Developer/dotfiles/main
+dotfiles-use
+```
+
+`dotfiles-use [checkout]` accepts an explicit path or defaults to the current directory. `./install.sh use` defaults to the worktree containing that installer. Switching works even after the previously selected worktree was deleted: links into any worktree of the repository, live or removed, move to the selected checkout, and generated agent profiles under `claude/.local` and `codex/.local` are copied over when the selected checkout lacks them. Links with no counterpart in the selected checkout are left alone and listed, so `install.sh link` can repair them.
+
+`wt remove` and `wt merge` run the `pre-remove` hook in `.config/wt.toml`, which switches the machine back to `main` before deleting the selected worktree (approve it the first time wt asks). If a selected worktree disappears another way, for example after merging on another machine, restore the shell with:
+
+```zsh
+~/Developer/dotfiles/main/bin/dotfiles-use ~/Developer/dotfiles/main
+```
 
 Homebrew 7 asks for confirmation before installing or upgrading packages. `HOMEBREW_NO_ASK=1` turns this off: `install/tools.zsh` sets it for the install, and `zsh/brew.zsh` exports it for interactive shells, so neither stops at `[y/n]` prompts. Bundle applies the trust declarations in `install/brewfile`. Remove the export from `zsh/brew.zsh` to get the prompts back.
 
@@ -64,6 +76,22 @@ Cleanup runs only after installation succeeds. During `./install.sh all`, the de
 `brew-cleanup` keeps its original capture behavior: dump installed packages into the Brewfile, validate the formula list, replace the file, then run `brew cleanup` and `brew doctor`. It records this machine's inventory, so review the diff before committing; declarations for tools absent from this machine may disappear. `brew doctor` warnings can return a failure after capture succeeded.
 
 To retire a tool, remove its Brewfile declaration and run the installer on each machine. Do not run capture first, because it would record the still-installed tool again. To preview removal without accepting prompts, run `brew bundle cleanup --file=install/brewfile --brews --cask --tap --mas < /dev/null`.
+
+### Linux dev container
+
+`.devcontainer/devcontainer.json` targets Podman and Ubuntu 24.04 on the host's native architecture. Open a worktree directory, such as `~/Developer/dotfiles/<branch>`. The parent repository is mounted at its original absolute path so Git can resolve the bare repository and worktree metadata without rewriting host Git links. This mount includes sibling worktrees; container edits are host edits.
+
+Set the VS Code Dev Containers Docker path to `podman`, or use the Dev Containers CLI:
+
+```zsh
+devcontainer up --workspace-folder . --docker-path podman
+```
+
+The configuration uses Podman's `--userns=keep-id:uid=1000,gid=1000` and disables automatic UID updates to preserve the image's `vscode` user mapping. Docker does not support this flag.
+
+Creation runs `install.sh all` and waits for it to finish before attaching. Each start checks the Linux login shell, Git worktree access, interactive Zsh checkout selection, Neovim startup, and tmux configuration. The tmux check uses a separate server and cleans it up on failure.
+
+Full installation currently requires resolving the Linux gaps in [Linux compatibility](docs/linux-compatibility.md), including macOS-only Brewfile formulae and noninteractive shell setup. A failed installation stops container setup; the smoke check does not make a partial installation successful. Initial installation can be slow when formulae build from source on ARM Linux.
 
 ## Shell and terminal workflow
 
@@ -99,11 +127,11 @@ wt pull-all
 
 `wt pull-all` fetches every remote with pruning, then runs `git pull --ff-only --no-autostash` in each worktree **of the current repository** using that branch's configured upstream. Worktrees without a resolvable upstream, including detached worktrees, are skipped. A failed initial fetch stops the operation; individual pull failures are reported while remaining worktrees continue. Diverged branches require manual resolution. Local edits are not stashed; Git refuses updates that would overwrite them. This does not discover unrelated repositories or change remote URLs.
 
-`wt-pull-all` in `zsh/functions.zsh` is the fuller sync. It fetches all remotes with pruning, runs `wt switch --no-cd --no-hooks` for every remote branch of `origin` that has no worktree yet and is not already merged into the default branch, fast-forwards every worktree the same way the alias does, and then confirms the local default branch matches its upstream. When the default branch is not checked out anywhere it is fast-forwarded as a plain ref, so the primary worktree can stay on a feature branch. A default branch that is behind or diverged is reported and makes the command exit non-zero. Finally `wt step prune --foreground` removes worktrees and branches already merged into the default branch, keeping Worktrunk's one-day age guard for fresh worktrees. `wt-pull-all --dry-run` prints the worktrees it would add and previews the prune without changing anything. Reload it with `source ~/Developer/dotfiles/zsh/functions.zsh`. `cob` wraps `wt switch --create`. `gcc` invokes `git-clean-merged`, which can delete merged local **and remote** branches.
+`wt-pull-all` in `zsh/functions.zsh` is the fuller sync. It fetches all remotes with pruning, runs `wt switch --no-cd --no-hooks` for every remote branch of `origin` that has no worktree yet and is not already merged into the default branch, fast-forwards every worktree the same way the alias does, and then confirms the local default branch matches its upstream. When the default branch is not checked out anywhere it is fast-forwarded as a plain ref, so the primary worktree can stay on a feature branch. A default branch that is behind or diverged is reported and makes the command exit non-zero. Finally `wt step prune --foreground` removes worktrees and branches already merged into the default branch, keeping Worktrunk's one-day age guard for fresh worktrees. `wt-pull-all --dry-run` prints the worktrees it would add and previews the prune without changing anything. Reload it with `source ~/Developer/dotfiles/main/zsh/functions.zsh`. `cob` wraps `wt switch --create`. `gcc` invokes `git-clean-merged`, which can delete merged local **and remote** branches.
 
 #### Bare clones
 
-`bin/git-bare-clone` sets up a repository for working only in worktrees, for other repositories (dotfiles itself is a plain clone):
+`bin/git-bare-clone` sets up a repository for working only in worktrees, the same layout `install.sh` uses for `~/Developer/dotfiles`:
 
 ```text
 <name>/
@@ -157,7 +185,7 @@ Each machine uses one GitHub user. `git/gitconfig.symlink` holds account-neutral
 
 ### Hooks
 
-New repositories can inherit `git/templates/hooks/` through `~/.git-templates`, which `install.sh link` creates and `install.sh use` repoints at the selected checkout. The dispatcher resolves `git/hooks/` from the checkout `~/.gitconfig` links to, falling back to `~/Developer/dotfiles`. Git copies template hooks only at clone time, so `install.sh link` also replaces stale dispatcher copies in existing repositories under `~/Developer` (override with colon-separated `DOTFILES_HOOK_ROOTS`). It runs matching files there and propagates failures: JSCS/JSHint pre-commit checks, a [betterleaks](https://github.com/betterleaks/betterleaks) secret scan of staged changes (installed by the Brewfile; local only, no account), and recent-branch tracking after checkout/merge. A missing `betterleaks` blocks the commit with an install hint. Allow a false positive with a `betterleaks:allow` comment or a `.betterleaksignore` fingerprint, or skip once with `SKIP_BETTERLEAKS=1`.
+New repositories can inherit `git/templates/hooks/` through `~/.git-templates`, which `install.sh link` creates and `install.sh use` repoints at the selected checkout. The dispatcher resolves `git/hooks/` from the checkout `~/.gitconfig` links to, falling back to `~/Developer/dotfiles/main`. Git copies template hooks only at clone time, so `install.sh link` also replaces stale dispatcher copies in existing repositories under `~/Developer` (override with colon-separated `DOTFILES_HOOK_ROOTS`). It runs matching files there and propagates failures: JSCS/JSHint pre-commit checks, a [betterleaks](https://github.com/betterleaks/betterleaks) secret scan of staged changes (installed by the Brewfile; local only, no account), and recent-branch tracking after checkout/merge. A missing `betterleaks` blocks the commit with an install hint. Allow a false positive with a `betterleaks:allow` comment or a `.betterleaksignore` fingerprint, or skip once with `SKIP_BETTERLEAKS=1`.
 
 ## CI and security scanning
 
@@ -174,7 +202,7 @@ Installation registers T3 providers for Claude personal, work subscription, and 
 | Claude Code | `claude/CLAUDE.md` | `~/.claude-{personal,subscription,foundry}/CLAUDE.md` |
 | Codex | `global/AGENTS.md` | `~/.codex/AGENTS.md` |
 | Copilot CLI | `global/AGENTS.md` | `~/.copilot/copilot-instructions.md` |
-| Antigravity CLI (`agy`) | `global/AGENTS.md` | `~/.gemini/GEMINI.md` |
+| Antigravity CLI (`agy`) | `global/AGENTS.md` | `~/.gemini/GEMINI.md` and each T3 Antigravity provider's `GEMINI.md` |
 
 Edit root `AGENTS.md` for repository guidance and `global/AGENTS.md` for the single shared policy. `claude/CLAUDE.md` contains only `@AGENTS.md`. Its sibling `claude/AGENTS.md` and the other tool instruction sources are symlinks to the shared policy. `./install.sh link` links the Codex, Copilot, and Antigravity files and backs up anything already there, then links each Claude profile's `CLAUDE.md` and `AGENTS.md` and skips a path that is not already a link. Start a new tool session to reload them.
 
@@ -182,8 +210,8 @@ Claude installation links instructions, output styles, and the statusline script
 
 - [Claude profiles](claude/PROFILES.md): `cc` (personal, the default), `cw` (work subscription), and `cf` (Foundry) each use their own `CLAUDE_CONFIG_DIR` with separate login, settings, skills, and plugins. `./install.sh link` generates and installs all three.
 - [Codex profiles](codex/PROFILES.md): `xp` (personal, `~/.codex`) and `xf` (Foundry, `~/.codex-foundry`) use separate `CODEX_HOME` directories, so the Foundry profile never sees the personal ChatGPT login. The same `./install.sh link` step generates and links the Foundry home.
-- Antigravity CLI: `ay` runs `agy --mode auto` (classifier-approved tool use, not `--dangerously-skip-permissions`); `ayc` continues the last conversation.
-- Antigravity settings: `./install.sh link` merges `gemini/antigravity-settings.json` (Auto mode, theme, permission rules) into `~/.gemini/antigravity-cli/settings.json` and into each T3 Antigravity provider's `antigravity-acp/settings.json`, because T3 runs Antigravity with its own `--gemini-dir`. The files stay machine-owned since `agy` rewrites them; tracked keys win, and tracked permission rules are added to local ones. T3 creates its provider directory at first Gemini sign-in, so rerun `link` after signing in on a new machine.
+- Antigravity CLI: `ay` runs `agy --mode auto --sandbox` (classifier-approved tool use with terminal restrictions, not `--dangerously-skip-permissions`); `ayc` continues the last conversation.
+- Antigravity settings: `./install.sh link` merges `antigravity/antigravity-settings.json` (Auto mode, theme, sandbox, permission rules; plain `git push` has no explicit `ask` rule, though the sandbox can still prompt for network access; force, delete, mirror, prune, refspec, and pushes naming `main` or `master` are denied; retired push rules are removed from existing installs) into `~/.gemini/antigravity-cli/settings.json` and into each T3 Antigravity provider's `antigravity-acp/settings.json`, because T3 runs Antigravity with its own `--gemini-dir`. The files stay machine-owned since `agy` rewrites them; tracked keys win, and tracked permission rules are added to local ones. T3 creates its provider directory at first Antigravity sign-in, so rerun `link` after signing in on a new machine.
 - Workflow slash commands (reviews, GitHub/Azure DevOps, security, notes, reading, writing) come from the skills repository through skillctl, not from command files here. betterleaks runs as a Git hook, not a Claude hook.
 
 ### Fleet agent orchestration

@@ -13,7 +13,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "d=\"${DOTFILES:-}\"; [ -f \"$d/bin/agent-secret-scan\" ] || { d=$(readlink \"$HOME/.zshenv\" 2>/dev/null); d=\"${d%/zsh/zshenv.symlink}\"; }; [ -f \"$d/bin/agent-secret-scan\" ] || d=\"$HOME/Developer/dotfiles\"; [ -f \"$d/bin/agent-secret-scan\" ] && exec sh \"$d/bin/agent-secret-scan\"; echo \"agent-secret-scan: dotfiles not found; scan skipped\" >&2; exit 0"
+            "command": "d=\"${DOTFILES:-}\"; [ -f \"$d/bin/agent-secret-scan\" ] || { d=$(readlink \"$HOME/.zshenv\" 2>/dev/null); d=\"${d%/zsh/zshenv.symlink}\"; }; for c in \"$d\" \"$HOME/Developer/dotfiles/main\" \"$HOME/Developer/dotfiles\"; do [ -f \"$c/bin/agent-secret-scan\" ] && exec sh \"$c/bin/agent-secret-scan\"; done; echo \"agent-secret-scan: dotfiles not found; scan skipped\" >&2; exit 0"
           }
         ]
       },
@@ -67,7 +67,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "d=\"${DOTFILES:-}\"; [ -f \"$d/bin/agent-secret-scan\" ] || { d=$(readlink \"$HOME/.zshenv\" 2>/dev/null); d=\"${d%/zsh/zshenv.symlink}\"; }; [ -f \"$d/bin/agent-secret-scan\" ] || d=\"$HOME/Developer/dotfiles\"; [ -f \"$d/bin/agent-secret-scan\" ] && exec sh \"$d/bin/agent-secret-scan\"; echo \"agent-secret-scan: dotfiles not found; scan skipped\" >&2; exit 0"
+            "command": "d=\"${DOTFILES:-}\"; [ -f \"$d/bin/agent-secret-scan\" ] || { d=$(readlink \"$HOME/.zshenv\" 2>/dev/null); d=\"${d%/zsh/zshenv.symlink}\"; }; for c in \"$d\" \"$HOME/Developer/dotfiles/main\" \"$HOME/Developer/dotfiles\"; do [ -f \"$c/bin/agent-secret-scan\" ] && exec sh \"$c/bin/agent-secret-scan\"; done; echo \"agent-secret-scan: dotfiles not found; scan skipped\" >&2; exit 0"
           }
         ]
       }
@@ -78,7 +78,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "d=\"${DOTFILES:-}\"; [ -f \"$d/bin/agent-secret-scan\" ] || { d=$(readlink \"$HOME/.zshenv\" 2>/dev/null); d=\"${d%/zsh/zshenv.symlink}\"; }; [ -f \"$d/bin/agent-secret-scan\" ] || d=\"$HOME/Developer/dotfiles\"; [ -f \"$d/bin/agent-secret-scan\" ] && exec sh \"$d/bin/agent-secret-scan\"; echo \"agent-secret-scan: dotfiles not found; scan skipped\" >&2; exit 0"
+            "command": "d=\"${DOTFILES:-}\"; [ -f \"$d/bin/agent-secret-scan\" ] || { d=$(readlink \"$HOME/.zshenv\" 2>/dev/null); d=\"${d%/zsh/zshenv.symlink}\"; }; for c in \"$d\" \"$HOME/Developer/dotfiles/main\" \"$HOME/Developer/dotfiles\"; do [ -f \"$c/bin/agent-secret-scan\" ] && exec sh \"$c/bin/agent-secret-scan\"; done; echo \"agent-secret-scan: dotfiles not found; scan skipped\" >&2; exit 0"
           }
         ]
       }
@@ -117,7 +117,7 @@
       }
     }
   },
-  "enabledMcpjsonServers": ["github", "playwright"],
+  "enabledMcpjsonServers": ["1password", "playwright"],
   "plansDirectory": "~/notes/SecondBrain/4.Resources/plans",
   "effortLevel": "high",
   "theme": "dark-daltonized",
@@ -207,7 +207,8 @@
       "Bash(curl *)",
       "Bash(wget *)",
       "Edit(~/notes/SecondBrain/**)",
-      "Edit(~/.git-templates/**)"
+      "Edit(~/.git-templates/**)",
+      "Edit(~/Developer/dotfiles/main/**)"
     ],
     "disableBypassPermissionsMode": "disable"
   }

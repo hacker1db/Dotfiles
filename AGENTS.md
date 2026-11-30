@@ -1,6 +1,22 @@
 # AI Agent Guidelines
 
-Personal macOS dotfiles: Zsh, Neovim, tmux, Ghostty, Git, and AI coding tool profiles. [README.md](README.md) is the source of truth for installation and behavior; this file covers what agents need to work safely.
+Personal macOS dotfiles: Zsh, Neovim, tmux, Ghostty, Git, and AI coding tool profiles. [README.md](README.md) is the source of truth for installation and behavior. This file adds what agents need to work safely here. The global policy ([global/AGENTS.md](global/AGENTS.md)) still applies; this file only tightens it.
+
+## Invariants
+
+Every change keeps these true:
+
+1. **`main` always works.** Every machine runs the `main` worktree unless another checkout is selected.
+2. **Install steps are idempotent.** Running a step again changes nothing that is already correct.
+3. **The repository is machine-agnostic.** It installs unchanged on every machine.
+4. **No secrets on disk.** Keys and credentials live only in a password manager.
+
+## Terms
+
+- **Checkout**: a worktree of the bare repository at `~/Developer/dotfiles` (`.bare` plus a `.git` file pointing at it). `~/Developer/dotfiles/main` is the production checkout; feature worktrees sit beside it.
+- **Selected checkout**: the checkout the installed links point at, `main` by default.
+- **Live configuration**: the installed links (`~/.zshrc`, `~/.config/*`, `~/.git-templates`, agent instruction files, and others) that point into the selected checkout.
+- **Machine-local**: untracked files that hold one machine's settings (see Machine-agnostic dotfiles).
 
 ## Layout
 
@@ -10,50 +26,80 @@ config/       One directory per app, each linked to ~/.config/<name>
 git/          gitconfig, hook dispatchers (templates/hooks/) and hooks (hooks/)
 zsh/          zshrc, zshenv, aliases, functions (functions/, functions.zsh, git.zsh)
 install/      One script per install.sh step, plus lib.zsh and brewfile
-global/       AGENTS.md: the global agent policy linked for Claude, Codex, Copilot and Antigravity
+global/       AGENTS.md: the global agent policy every agent tool links to
 claude/       Claude Code profiles (see claude/PROFILES.md)
 codex/        Codex profiles (see codex/PROFILES.md)
+copilot/      Copilot CLI instructions and hooks
+antigravity/  Antigravity settings merged by install/link.zsh
 docs/         Integration guides
 ```
 
-## Checkout and Branches
+## Hard rules
 
-`~/Developer/dotfiles` is a plain clone with one checkout. Do not create Worktrunk worktrees for it.
+### Three ways to hurt the live machine
 
-- `main` must always work. Never edit or commit while `main` is checked out.
-- If a feature branch is checked out, work on that feature branch; do not create another one unless the user explicitly requests a new branch.
-- Otherwise (on `main` or a detached HEAD), create a new feature branch before editing any file here: `git switch -c <branch> origin/main`. New branches use `origin/main` unless the user explicitly requests another base.
-- Installed links (`~/.zshrc`, `~/.config/*`, `~/.git-templates`, and others) point at this checkout, so the checked-out branch is the live configuration. Switching branches changes every terminal and application on the machine. Ask before switching away from a branch with uncommitted changes, and switch back to `main` when testing is done.
-- Anything that writes through the links, such as `Lazy sync` updating `lazy-lock.json` or `install.sh theme apply`, changes the checkout. Edit files in `~/Developer/dotfiles`, never through `~/.config`.
-- Run commands from the repository root with repo-relative paths.
+1. **Selecting a checkout.** `./install.sh use` (or `bin/dotfiles-use`) points the installed links at another worktree, which changes every terminal and application at once. Ask before running it, and switch back afterward with `dotfiles-use` from `~/Developer/dotfiles/main`. Never switch branches inside the `main` worktree.
+2. **Running `./install.sh`.** Every subcommand (`all`, `tools`, `link`, `theme apply`, and others) changes the live machine. Run it only when asked. To rehearse linking, use a throwaway home: `HOME=$(mktemp -d) zsh install/link.zsh`. It clones repositories, builds the plan CLI, and sets up the agent profiles in that home.
+3. **Writing through installed links.** An edit through `~/.config` or another link lands in the selected checkout, `main` by default. Edit files in your feature worktree only. Tools that write through the links, such as `Lazy sync` updating `lazy-lock.json` or `install.sh theme apply`, change the selected checkout too.
 
-## Validation
+### Branches
 
-```zsh
-for f in install.sh install/*.zsh zsh/*.zsh zsh/*.symlink zsh/functions/* bin/tmux-reload-all; do zsh -n "$f" || print -u2 "syntax error: $f"; done
-git diff --check
-luacheck config/nvim
-zsh install/agent-profiles.zsh --check
-time zsh -i -c exit
-```
+The global branch rules apply. Never edit or commit in the `main` worktree.
 
-- `agent-profiles.zsh --check` is a read-only audit of the installed Claude and Codex profiles.
-- To rehearse linking without touching the real home: `HOME=$(mktemp -d) zsh install/link.zsh`. It clones repositories, builds the plan CLI, and sets up the agent profiles in that home.
+- Reuse the current feature branch and worktree unless the user explicitly requests a new branch. When starting from `main` or a detached HEAD, create a feature worktree with `wt switch -c <branch>`, based on `origin/main`. Use another base only when the user asks.
+- Remove worktrees with `wt remove` or `wt merge`. Their `pre-remove` hook (`.config/wt.toml`) points the machine back at `main` when the worktree being removed is selected. After removing one any other way, run `~/Developer/dotfiles/main/bin/dotfiles-use ~/Developer/dotfiles/main`.
+- Run every command from the worktree root with repo-relative paths. Paths under `~/Developer/dotfiles/main` validate `main`, not your changes.
+
+### Machine-agnostic dotfiles
+
+- Never put machine names, hostnames, local usernames, or absolute home paths (`/Users/<name>`) in tracked files or commit messages. Use `$HOME` or `~`.
+- Never edit tracked config to fix a problem on one machine. Find the machine-local cause.
+- Machine-specific settings belong in untracked files: `~/.gitconfig-local` or `~/.config/git/config` for Git, `git config --local` for one repository, `~/.localrc` for Zsh, and `~/.ssh/config` (machine-owned) for SSH.
+- Each machine signs in to exactly one GitHub account. Code that needs it reads `git config github.user`; never hardcode GitHub account or organization names. Extra personal organizations are `github.org` values in `~/.gitconfig-local`.
+- Before committing, search the diff for hostnames, usernames, and `/Users/` paths.
+
+### Security
+
+- Never commit, log, or expose secrets, API keys, or credentials. The betterleaks pre-commit hook blocks them, and CI runs a betterleaks scan.
+- Never write SSH key files to disk, including public keys for `IdentityFile` pinning. The password manager's SSH agent serves every key, including the Git signing key set in `~/.gitconfig-local`. Fix key selection there, not with files in `~/.ssh`.
+- GitHub remotes use SSH with Git's defaults. Do not add URL rewrites (`insteadOf`, `pushInsteadOf`) or credential helpers to the tracked gitconfig; machine-specific transport settings belong in untracked config.
+- Zsh runs `compinit -C`, which skips the check for insecure completion directories. Add completion paths only from directories the user owns.
+
+### Boundaries
+
+- Never modify the Claude Code status line: the `statusLine` block in `claude/settings.base.json`, `claude/statusline-command.sh`, or the generated `settings.json` in any Claude profile. The user manages it.
+- Do not add skills here. Personal skills live in the [skills repository](https://github.com/hacker1db/skills), cloned to `$HOME/Developer/skills` and managed by `skillctl`; read its README before changing skill behavior.
+- Keep shared agent policy in `global/AGENTS.md`, and edit it only when asked. The per-tool instruction files link to it; [README.md](README.md#ai-tools-and-shared-instructions) lists them. `claude/CLAUDE.md` contains only `@AGENTS.md`.
+- Plan-manager integration is described in [docs/plan-manager.md](docs/plan-manager.md).
+
+## Defaults
+
+### Validation
+
+Run the checks in [README.md](README.md#validation) from the repository root. In addition:
+
+- `zsh install/agent-profiles.zsh --check` is a read-only audit of the installed Claude and Codex profiles.
 - Neovim has no automated tests. Check it interactively with `nvim +checkhealth`.
-- `./install.sh {all|tools|link|...}` changes the live machine. Run it only when asked.
-- Report startup timings only after measuring them.
+- Report a startup timing only after measuring it with `time zsh -i -c exit`.
 
-## Conventions
+### Checklist: changing an install or link step
+
+Install and link steps break most often when they rely on the author's own shell. Before finishing such a change, say which of these applied. The checklist covers surfaces the change already touches; it does not widen scope.
+
+- [ ] `zsh -n` passes on every changed script.
+- [ ] A rehearsal in a throwaway home succeeds, and a second run changes nothing.
+- [ ] The step works in a non-interactive shell, without interactive Zsh settings or a PATH from your terminal.
+- [ ] Existing paths that are not links are backed up or skipped, never overwritten.
+- [ ] README describes any changed installed file or behavior.
+- [ ] `install/agent-profiles.zsh --check` covers any changed profile link.
 
 ### General
 
-- Every install step must be idempotent: running it again produces the same result and changes nothing that is already correct. Check current state before acting, and never append, duplicate, or re-prompt for something already done.
-- Do not add new scripts. Extend or refactor the existing ones (`install/*.zsh`, `install/lib.zsh`, `bin/`, `zsh/`) to keep the code modular, and share helpers through `install/lib.zsh`.
-- Do not add tests or test files. Validation is the syntax and lint checks under Validation.
+- Do not add new scripts. Extend or refactor the existing ones (`install/*.zsh`, `install/lib.zsh`, `bin/`, `zsh/`), and share helpers through `install/lib.zsh`.
+- Do not add tests or test files. Validation is the syntax and lint checks above.
 - Do not add code comments unless asked.
-- Follow existing patterns, and check for existing functionality before adding more.
-- Check `install/brewfile` and `install/tools.zsh` before assuming a tool is installed.
-- Indentation follows `.editorconfig`: 4 spaces, including Lua and Zsh.
+- Check for existing functionality before adding more, and check `install/brewfile` and `install/tools.zsh` before assuming a tool is installed.
+- Indentation follows `.editorconfig`.
 
 ### Zsh
 
@@ -77,37 +123,12 @@ time zsh -i -c exit
 - Prefer mini.nvim modules, and record new ones in `lua/plugins/mini/mini.md`.
 - LSP servers are configured in `lua/plugins/lsp/lspconfig.lua`, formatting in conform.nvim, and linting in nvim-lint.
 
-### Config Directories
+### Config directories
 
-New app config goes in `config/<app>/` in the worktree. `install.sh link` links it to `~/.config/<app>`, and skips any existing path that is not a symlink. Move or back up existing configuration at that path before linking.
+New app config goes in `config/<app>/`. `install.sh link` links it to `~/.config/<app>`, and skips any existing path that is not a symlink. Move or back up existing configuration at that path before linking.
 
 ### Commits
 
 - Format: `type(scope): description`.
 - Types: feat, fix, perf, refactor, docs, style, test, chore.
 - Scopes name the area: install, zsh, nvim, tmux, git, ssh, ghostty, claude, codex, agents.
-
-## Machine-Agnostic Dotfiles
-
-The repository installs unchanged on many machines.
-
-- Never put machine names, hostnames, local usernames, or absolute home paths (`/Users/<name>`) in tracked files or commit messages. Use `$HOME` or `~`.
-- Never edit tracked config to fix a problem on one machine. Find the machine-local cause.
-- Machine-specific settings belong in untracked files: `~/.gitconfig-local` or `~/.config/git/config` for Git, `git config --local` for one repository, `~/.localrc` for Zsh, and `~/.ssh/config` (machine-owned) for SSH.
-- Each machine signs in to exactly one GitHub account. Code that needs it reads `git config github.user`; never hardcode GitHub account or organization names. Extra personal organizations are `github.org` values in `~/.gitconfig-local`.
-- Before committing, search the diff for hostnames, usernames, and `/Users/` paths.
-
-## Security
-
-- Never commit, log, or expose secrets, API keys, or credentials. The betterleaks pre-commit hook blocks them, and CI runs a betterleaks scan.
-- Never write SSH key files to disk, including public keys for `IdentityFile` pinning. Keys live only in a password manager and are served by its SSH agent. Fix key selection through the password manager, not through files in `~/.ssh`.
-- Git signs with SSH keys from that agent. The signing key is set in `~/.gitconfig-local`.
-- GitHub remotes use SSH with Git's defaults. Do not add URL rewrites (`insteadOf`, `pushInsteadOf`) or credential helpers to the tracked gitconfig; machine-specific transport settings belong in untracked config.
-- Zsh runs `compinit -C`, which skips the security check on completion directories.
-
-## Boundaries
-
-- Never modify the Claude Code status line: the `statusLine` block in `claude/settings.base.json`, `claude/statusline-command.sh`, or the generated `settings.json` in any Claude profile. The user manages it.
-- Personal skills live in the [skills repository](https://github.com/hacker1db/skills), cloned to `$HOME/Developer/skills` and managed by `skillctl`. Read its README before changing skill behavior. Do not add skills here; `install/agent-profiles.zsh` runs `skillctl sync --global` for each Claude profile.
-- `global/AGENTS.md` is the global agent policy for every repository. `claude/AGENTS.md`, `codex/AGENTS.md`, and `copilot/copilot-instructions.md` are symlinks to it. `claude/CLAUDE.md` contains only `@AGENTS.md`; keep shared policy in `global/AGENTS.md`, and edit it only when asked.
-- Plan-manager integration is described in [docs/plan-manager.md](docs/plan-manager.md).

@@ -73,6 +73,7 @@ typeset -a candidates=(
     "$HOME"/.copilot/*(N@)
     "$HOME"/.copilot/hooks/*(N@)
     "$HOME"/.gemini/*(N@)
+    "$HOME"/.t3/userdata/providers/antigravity/*/GEMINI.md(N@)
     "$HOME"/.config/*(ND@)
 )
 typeset destination link root relative replacement
