@@ -20,7 +20,7 @@ fi
 theme_color() {
     local value
     value="$(tmux show -gqv "$1" 2>/dev/null)"
-    [[ "$value" =~ '^#[0-9a-fA-F]{6}$' ]] && print -r -- "$value" || print -r -- "$2"
+    print -r -- "${value:-$2}"
 }
 prs_color="$(theme_color @theme_chip_prs '#f1fc79')"
 plans_color="$(theme_color @theme_chip_plans '#04d1f9')"

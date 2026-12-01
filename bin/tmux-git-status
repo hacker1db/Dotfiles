@@ -28,7 +28,6 @@ c_added='#a6e3a1' c_modified='#f9e2af' c_untracked='#fab387' c_renamed='#fab387'
 c_unmerged='#f38ba8' c_stashed='#cba6f7' c_ahead='#89b4fa' c_behind='#89dceb' c_clean='#a6e3a1'
 while read -r opt val; do
   val="${val//\"/}"
-  [[ "$val" =~ ^#[0-9a-fA-F]{6}$ ]] || continue
   case "$opt" in
     @theme_git_added) c_added="$val" ;; @theme_git_modified) c_modified="$val" ;;
     @theme_git_untracked) c_untracked="$val" ;; @theme_git_renamed) c_renamed="$val" ;;

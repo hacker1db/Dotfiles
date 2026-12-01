@@ -107,11 +107,7 @@ if command -v fnm &> /dev/null; then
 fi
 
 export NVM_DIR="$HOME/.nvm"
-if [[ -n "${_DOTFILES_THEME_ENV:-}" ]]; then
-  [[ "${FZF_DEFAULT_OPTS:-}" == "${_DOTFILES_THEME_FZF:-}" ]] && unset FZF_DEFAULT_OPTS
-  [[ "${DELTA_FEATURES:-}" == "${_DOTFILES_THEME_DELTA:-}" ]] && unset DELTA_FEATURES
-  unset _DOTFILES_THEME_ENV _DOTFILES_THEME_FZF _DOTFILES_THEME_DELTA
-fi
+[[ -n "${_DOTFILES_THEME_ENV:-}" ]] && unset FZF_DEFAULT_OPTS DELTA_FEATURES _DOTFILES_THEME_ENV
 if [ -f $HOME/.fzf.zsh ]; then
   source $HOME/.fzf.zsh
   export FZF_DEFAULT_COMMAND='fd --type f --hidden --follow'
@@ -120,11 +116,9 @@ if [ -f $HOME/.fzf.zsh ]; then
 fi
 
 if [[ -r "$HOME/.config/theme/current" ]]; then
-  _theme_name="$(<"$HOME/.config/theme/current")"
-  if [[ "$_theme_name" =~ '^[a-z0-9][a-z0-9-]*$' && -r "$HOME/.config/theme/$_theme_name.zsh" ]]; then
-    source "$HOME/.config/theme/$_theme_name.zsh"
-  fi
-  unset _theme_name
+  _theme_env="$HOME/.config/theme/$(<"$HOME/.config/theme/current").zsh"
+  [[ -r "$_theme_env" ]] && source "$_theme_env"
+  unset _theme_env
 fi
 
 export PATH="$PATH":"$HOME/.pub-cache/bin"

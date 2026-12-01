@@ -11,7 +11,7 @@ return {
             local ok, lines = pcall(vim.fn.readfile, vim.fn.expand("~/.config/theme/current"), "", 1)
             local name = ok and lines[1] and vim.trim(lines[1]) or ""
             local path = vim.fn.expand("~/.config/theme/" .. name .. ".palette.json")
-            if not name:match("^[a-z0-9][a-z0-9-]*$") or vim.fn.filereadable(path) == 0 then
+            if name == "" or vim.fn.filereadable(path) == 0 then
                 return nil, nil
             end
             local decoded, data = pcall(vim.json.decode, table.concat(vim.fn.readfile(path), "\n"))
