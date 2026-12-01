@@ -42,17 +42,13 @@ link_file() {
     elif [[ -d "$dest" && -z "$(print -l -- "$dest"/*(DN[1]))" ]]; then
         rmdir "$dest" && ln -sfn "$src" "$dest"
         print "Replaced empty $dest with link -> $src"
+    elif [[ -f "$dest" && -f "$src" ]] && cmp -s "$src" "$dest"; then
+        ln -sfn "$src" "$dest.link.$$" && mv -f "$dest.link.$$" "$dest"
+        print "Replaced $dest (same content) with link -> $src"
     else
-        print "$dest exists and is not a symlink; skipping."
+        warning "Left $dest in place: it differs from $src. To use the dotfiles version, run: rm ${(qq)dest} && ${(qq)DOTFILES}/install.sh link"
+        return 1
     fi
-}
-
-backup_path() {
-    local candidate="$1.backup.$(date +%Y%m%d%H%M%S)" n=0
-    while [[ -e "$candidate" || -L "$candidate" ]]; do
-        candidate="$1.backup.$(date +%Y%m%d%H%M%S).$((++n))"
-    done
-    print "$candidate"
 }
 
 find_github_checkout() {

@@ -1,5 +1,5 @@
 {
-  "source": "config/t3code/themes/dark-night.json",
+  "source": "config/zerobit/themes/dark-night.json",
   "name": "Dark Night",
   "colors": {
     "canvas": "#0b0b11",
