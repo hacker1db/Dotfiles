@@ -230,7 +230,7 @@ apply_hunk() {
     [[ -f "$snippet" && -f "$conf" ]] || return 0
     tmp="$(mktemp)"
     {
-        awk '/^\[/ { skip = ($0 ~ /^\[custom_theme(\.[^]]*)?\][[:space:]]*$/) } !skip' "$conf" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}'
+        awk '/^[[:space:]]*\[/ { skip = ($0 ~ /^[[:space:]]*\[[[:space:]]*custom_theme([[:space:]]*\.[^]]*)?[[:space:]]*\][[:space:]]*(#.*)?$/) } !skip' "$conf" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}'
         print
         cat "$snippet"
     } > "$tmp"
@@ -268,9 +268,9 @@ apply_t3() {
 
 apply_all() {
     local theme="$1"
-    [[ "$theme" =~ '^[a-z0-9-]+$' ]] || { error "Invalid theme name: $theme"; return 1 }
+    [[ "$theme" =~ '^[a-z0-9][a-z0-9-]*$' ]] || { error "Invalid theme name: $theme"; return 1 }
     mkdir -p "${THEME_FILE:h}"
-    print "$theme" > "$THEME_FILE"
+    print -r -- "$theme" > "$THEME_FILE"
     info "Theme recorded: $theme"
     apply_tmux "$theme"
     apply_ghostty "$theme"

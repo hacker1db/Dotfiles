@@ -121,7 +121,7 @@ fi
 
 if [[ -r "$HOME/.config/theme/current" ]]; then
   _theme_name="$(<"$HOME/.config/theme/current")"
-  if [[ "$_theme_name" =~ '^[a-z0-9-]+$' && -r "$HOME/.config/theme/$_theme_name.zsh" ]]; then
+  if [[ "$_theme_name" =~ '^[a-z0-9][a-z0-9-]*$' && -r "$HOME/.config/theme/$_theme_name.zsh" ]]; then
     source "$HOME/.config/theme/$_theme_name.zsh"
   fi
   unset _theme_name

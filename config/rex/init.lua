@@ -118,7 +118,7 @@ local function current_ghostty_theme()
   if not f then return nil end
   local name = (f:read("*l") or ""):gsub("%s", "")
   f:close()
-  if name == "" then return nil end
+  if not name:match("^[a-z0-9][a-z0-9-]*$") then return nil end
   return (name:gsub("(%a)(%w*)", function(first, rest) return first:upper() .. rest end))
 end
 
