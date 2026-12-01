@@ -73,6 +73,7 @@ typeset -a candidates=(
     "$HOME"/.copilot/*(N@)
     "$HOME"/.copilot/hooks/*(N@)
     "$HOME"/.gemini/*(N@)
+    "$HOME"/.t3/userdata/{client-settings,keybindings}.json(N@)
     "$HOME"/.t3/userdata/providers/antigravity/*/GEMINI.md(N@)
     "$HOME"/.config/*(ND@)
 )
