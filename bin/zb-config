@@ -42,14 +42,14 @@ def provider_profiles(root):
     home = Path.home()
     providers = {}
     incomplete = []
-    claude_binary = home / '.local/bin/claude'
     codex_binary = shutil.which('codex')
 
-    def register(instance_id, driver, label, directory, config_file, binary, unavailable=None):
+    def register(instance_id, driver, label, directory, config_file, binary, unavailable=None,
+                 binary_value=None, home_value=None):
         if instance_id in providers:
             raise ValueError(f'profile names produce a duplicate instance ID: {instance_id}')
         ready = not unavailable and config_file.is_file() and bool(binary) and os.access(binary, os.X_OK)
-        config = {'binaryPath': str(binary or 'codex'), 'homePath': str(directory),
+        config = {'binaryPath': binary_value or str(binary or 'codex'), 'homePath': home_value or str(directory),
                   'launchArgs': ''}
         if driver == 'codex':
             config.update(setupMode='existing', shadowHomePath='')
@@ -73,7 +73,8 @@ def provider_profiles(root):
         directory = home / f'.claude-{name}'
         instance_id = 'claudeAgent' if name == 'personal' else f'dotfiles-claude-{slug(name)}'
         register(instance_id, 'claudeAgent', f'Claude · {claude_labels.get(name, name)}', directory,
-                 directory / 'settings.json', claude_binary)
+                 directory / 'settings.json', root / 'bin' / f'claude-{name}',
+                 binary_value=f'claude-{name}', home_value=f'~/.claude-{name}')
 
     homes = {'default': home / '.codex'}
     for name, path in declared['codexHomes'].items():
@@ -93,15 +94,20 @@ def provider_profiles(root):
                 homes[name] = directory
     for name, directory in sorted(homes.items()):
         instance_id = 'codex' if name == 'default' else f'dotfiles-codex-home-{slug(name)}'
+        launcher = root / 'bin' / f'codex-{name}'
+        if (root / 'codex/profiles' / name).is_dir() and launcher.is_file():
+            binary, values = launcher, {'binary_value': str(launcher), 'home_value': f'~/.codex-{name}'}
+        else:
+            binary, values = codex_binary, {}
         register(instance_id, 'codex', f'Codex · {name}', directory,
-                 directory / 'config.toml', codex_binary)
+                 directory / 'config.toml', binary, **values)
         for profile in sorted(directory.glob('*.config.toml')):
             profile_name = profile.name[:-len('.config.toml')]
             if not re.fullmatch(r'[A-Za-z0-9_-]+', profile_name):
                 raise ValueError(f'unsupported Codex profile name: {profile_name}')
             register(f'dotfiles-codex-profile-{slug(name)}-{slug(profile_name)}',
                      'codex', f'Codex · {name} / {profile_name}', directory,
-                     profile, codex_binary, 'Codex app-server does not support --profile; configure a separate Codex home')
+                     profile, binary, 'Codex app-server does not support --profile; configure a separate Codex home', **values)
     return providers, incomplete
 
 
@@ -145,11 +151,6 @@ def configure_providers(args):
         elif args.dry_run:
             print(f'Would update: {path}')
         else:
-            if path.exists():
-                fd, backup = tempfile.mkstemp(prefix=path.name + '.backup-', dir=path.parent)
-                with os.fdopen(fd, 'wb') as stream:
-                    stream.write(path.read_bytes())
-                print(f'Backup: {backup}')
             write_json(path, updated)
             print(f'Updated: {path}')
     else:

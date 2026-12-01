@@ -139,8 +139,10 @@ link_item() {
         problem "$dest is not linked to $src"
     elif [[ -L "$dest" || ! -e "$dest" ]]; then
         ln -sfn "$src" "$dest" && print "Linked $dest -> $src"
+    elif [[ -f "$dest" && -f "$src" ]] && cmp -s "$src" "$dest"; then
+        ln -sfn "$src" "$dest.link.$$" && mv -f "$dest.link.$$" "$dest" && print "Replaced $dest (same content) with link -> $src"
     else
-        problem "$dest exists and is not a symlink; skipping."
+        problem "Left $dest in place: it differs from $src. To use the dotfiles version, run: rm ${(qq)dest} && ${(qq)root}/install.sh link"
     fi
 }
 
@@ -232,12 +234,7 @@ for profile in personal subscription foundry; do
         print -r -- "$want" > "$target.tmp" && mv "$target.tmp" "$target" && print "Generated $target"
     fi
     chmod 600 "$target"
-    if [[ ! -L "$dest" || "$(readlink "$dest")" != "$target" ]]; then
-        if [[ -e "$dest" || -L "$dest" ]]; then
-            mv "$dest" "$dest.backup.$(date +%Y%m%d%H%M%S)" && print "Backed up existing $dest"
-        fi
-        ln -s "$target" "$dest" && print "Linked $dest -> $target"
-    fi
+    link_item "$target" "$dest"
     link_profile_items "$dir" "$profile"
     [[ ! -L "$dir/skills" ]] || die "Refusing symlinked skills directory: $dir/skills"
     mkdir -p "$dir/skills"
@@ -333,12 +330,7 @@ for profile in foundry; do
         mv "$target.tmp" "$target" && print "Generated $target"
     fi
     chmod 600 "$target"
-    if [[ ! -L "$dest" || "$(readlink "$dest")" != "$target" ]]; then
-        if [[ -e "$dest" || -L "$dest" ]]; then
-            mv "$dest" "$dest.backup.$(date +%Y%m%d%H%M%S)" && print "Backed up existing $dest"
-        fi
-        ln -s "$target" "$dest" && print "Linked $dest -> $target"
-    fi
+    link_item "$target" "$dest"
     for item in ${(k)codex_links}; do link_item "${codex_links[$item]}" "$dir/$item"; done
     [[ ! -e "$dir/auth.json" ]] || problem "codex $profile: $dir/auth.json holds a ChatGPT login; remove it, Foundry uses the proxy key"
     [[ ! -L "$dir/skills" ]] || die "Refusing symlinked skills directory: $dir/skills"
