@@ -118,7 +118,6 @@ return {
                 -- Transparent folded lines
                 hl.Folded = { bg = "NONE" }
 
-                -- Theme from ~/.config/theme/current with a generated palette (dark-night)
                 if t3 then
                     hl.Visual = { bg = t3.terminalSelection }
                     hl.Search = { fg = t3.searchMatchForeground, bg = t3.searchMatchBackground }

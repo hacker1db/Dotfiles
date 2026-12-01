@@ -2,3 +2,4 @@
 # Sourced by zshrc when ~/.config/theme/current is dark-night.
 export FZF_DEFAULT_OPTS="--color bg:-1,bg+:#2b2c36,fg:#8c92a7,fg+:#ebeff2,hl:#708fc0,hl+:#7598cc,info:#7f8386,prompt:#4f7b92,pointer:#ad8ba4,marker:#85b480,spinner:#78afa9,header:#4f7b92,border:#282c31,gutter:-1"
 export DELTA_FEATURES="+dark-night"
+export _DOTFILES_THEME_ENV=dark-night _DOTFILES_THEME_FZF="$FZF_DEFAULT_OPTS" _DOTFILES_THEME_DELTA="$DELTA_FEATURES"

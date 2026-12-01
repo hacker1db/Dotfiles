@@ -113,9 +113,6 @@ rex.action{
   end,
 }
 
--- Imports the Ghostty theme for the dotfiles theme in ~/.config/theme/current
--- (set by ./install.sh theme apply) and selects it. Run "Import Current Theme"
--- after switching themes; Rex keeps its own copy and does not follow Ghostty.
 local function current_ghostty_theme()
   local f = io.open((os.getenv("HOME") or "") .. "/.config/theme/current", "r")
   if not f then return nil end
