@@ -7,7 +7,7 @@ tap "azure/functions", trusted: true
 tap "azure/kubelogin", trusted: true
 tap "clerk/stable"
 tap "derailed/k9s", trusted: true
-tap "felixkratz/formulae", trusted: true
+tap "felixkratz/formulae", trusted: true if OS.mac?
 tap "hacker1db/ai-usage", "https://github.com/hacker1db/ai-usage", trusted: true
 tap "hashicorp/tap", trusted: true
 tap "jesseduffield/lazygit", trusted: true
@@ -309,30 +309,25 @@ brew "pnpm", link: false
 brew "poppler"
 brew "vhs"
 brew "whisper.cpp"
+brew "bubblewrap" if OS.linux?
 # macOS-only formulas (no Linux bottle or build)
-if OS.linux?
-  brew "bubblewrap"
-end
-
-if OS.mac?
-    brew "container"
-  # Command-line tool for getting & setting the default browser
-  brew "defaultbrowser"
-  # Select default apps for documents and URL schemes on macOS
-  brew "duti"
-  # Install and debug iPhone apps from the command-line
-  brew "ios-deploy"
-  # Mac App Store command-line interface
-  brew "mas"
-  # Send commands to the macOS Now Playing media session
-  brew "nowplaying-cli"
-  # Reattach process (e.g., tmux) to background
-  brew "reattach-to-user-namespace"
-  # Window border system for macOS
-  brew "felixkratz/formulae/borders"
-  # Highly customizable macOS status bar replacement
-  brew "felixkratz/formulae/sketchybar"
-end
+brew "container" if OS.mac?
+# Command-line tool for getting & setting the default browser
+brew "defaultbrowser" if OS.mac?
+# Select default apps for documents and URL schemes on macOS
+brew "duti" if OS.mac?
+# Install and debug iPhone apps from the command-line
+brew "ios-deploy" if OS.mac?
+# Mac App Store command-line interface
+brew "mas" if OS.mac?
+# Send commands to the macOS Now Playing media session
+brew "nowplaying-cli" if OS.mac?
+# Reattach process (e.g., tmux) to background
+brew "reattach-to-user-namespace" if OS.mac?
+# Window border system for macOS
+brew "felixkratz/formulae/borders" if OS.mac?
+# Highly customizable macOS status bar replacement
+brew "felixkratz/formulae/sketchybar" if OS.mac?
 # Password manager that keeps all passwords secure behind one password
 cask "1password" if OS.mac?
 # Command-line interface for 1Password
@@ -433,7 +428,7 @@ cask "unetbootin" if OS.mac?
 cask "wispr-flow" if OS.mac?
 # Video communication and virtual meeting platform
 cask "zoom" if OS.mac?
-cask "grok-bot"
+cask "grok-bot" if OS.mac?
 mas "Amphetamine", id: 937984704 if OS.mac?
 mas "Developer", id: 640199958 if OS.mac?
 mas "Final Cut Pro", id: 424389933 if OS.mac?

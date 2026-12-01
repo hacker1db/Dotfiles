@@ -4,8 +4,8 @@
     "runArgs": [
         "--userns=keep-id:uid=1000,gid=1000"
     ],
-    "workspaceMount": "source=${localWorkspaceFolder}/..,target=${localWorkspaceFolder}/..,type=bind",
-    "workspaceFolder": "${localWorkspaceFolder}",
+    "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/dotfiles,type=bind",
+    "workspaceFolder": "/workspaces/dotfiles",
     "remoteUser": "vscode",
     "containerEnv": {
         "DOTFILES": "${containerWorkspaceFolder}",
@@ -15,7 +15,7 @@
         "DOTFILES_HOOK_ROOTS": "/home/vscode/Developer"
     },
     "onCreateCommand": [
-        "zsh",
+        "sh",
         "-euc",
         "sudo apt-get update; sudo apt-get install -y build-essential procps file zsh; sudo chown \"$(id -u):$(id -g)\" \"$DOTFILES/claude/.local\" \"$DOTFILES/codex/.local\""
     ],

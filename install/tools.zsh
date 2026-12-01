@@ -34,7 +34,8 @@ run_deferred() {
 }
 
 change_shell() {
-    local zsh_path login_shell user="${USER:-$(id -un)}"
+    local zsh_path login_shell user
+    user="$(id -un)" || return 1
     zsh_path="$(brew --prefix 2>/dev/null)/bin/zsh"
     [[ -x "$zsh_path" ]] || zsh_path="${commands[zsh]:-}"
     [[ -n "$zsh_path" ]] || { print "zsh not found, skipping shell setup"; return 0 }
@@ -46,10 +47,10 @@ change_shell() {
     [[ "${login_shell:-$SHELL}" == "$zsh_path" ]] && { print "Login shell already $zsh_path"; return 0 }
     if [[ "$OSTYPE" == linux* && "${DOTFILES_NONINTERACTIVE:-0}" == 1 ]]; then
         sudo -n true || { error "Noninteractive shell setup requires passwordless sudo"; return 1 }
-        if ! grep -qFx "$zsh_path" /etc/shells; then
+        if ! grep -qFx -- "$zsh_path" /etc/shells; then
             print -r -- "$zsh_path" | sudo -n tee -a /etc/shells >/dev/null || return 1
         fi
-        sudo -n chsh -s "$zsh_path" "$user" || return 1
+        sudo -n chsh -s "$zsh_path" -- "$user" || return 1
         print "Default shell changed to $zsh_path"
         return 0
     fi
@@ -117,9 +118,6 @@ if command -v go >/dev/null 2>&1; then
     for pkg in github.com/air-verse/air@v1.67.4 charm.land/glow/v3@v3.0.0; do
         go install "$pkg" || warning "go install $pkg failed"
     done
-    if [[ "$OSTYPE" == linux* && ! -x "$(go env GOPATH)/bin/tflint" ]]; then
-        go install github.com/terraform-linters/tflint@latest || { error "TFLint installation failed"; exit 1 }
-    fi
 fi
 
 if command -v gh >/dev/null 2>&1; then

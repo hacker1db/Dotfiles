@@ -8,7 +8,7 @@ Detect the platform with `[[ $OSTYPE == darwin* ]]`; the installer scripts are z
 
 The devcontainer runs every applicable `install.sh all` step. It uses Homebrew’s standard Linux prefix, changes the login shell through passwordless sudo only when `DOTFILES_NONINTERACTIVE=1`, and skips interactive GitHub login. macOS preferences and default-browser setup are no-ops on Linux.
 
-The Brewfile keeps the existing macOS selection. Linux excludes macOS desktop apps, platform-only formulae, their unused taps, and unavailable legacy packages (`aws-auth`, `dotnet@6`, `python@3.8`, `python@3.9`, and `youtube-dl`). Azure CLI uses its [current cask](https://formulae.brew.sh/cask/azure-cli); TFLint uses the project’s [Go installation](https://github.com/terraform-linters/tflint#installation). Ollama is installed without requesting a system service. `brew-cleanup` preserves these platform rules when capturing installed packages.
+The Brewfile keeps the existing macOS selection. Linux excludes macOS desktop apps, platform-only formulae, their unused taps, and unavailable legacy packages (such as `python@3.9`). Azure CLI uses its [current cask](https://formulae.brew.sh/cask/azure-cli); TFLint uses its Linux-capable tap cask. Ollama is installed without requesting a system service. `brew-cleanup` preserves these platform rules when capturing installed packages.
 
 Interactive Zsh loads Homebrew from either macOS prefix or `/home/linuxbrew/.linuxbrew`, including its completions, nvm, and mysql-client. pnpm uses `~/.local/share/pnpm` on Linux and `~/Library/pnpm` on macOS, unless `PNPM_HOME` is already set. TPM uses the existing GitHub transport helper, allowing public HTTPS installation without an SSH agent.
 
@@ -54,6 +54,6 @@ The full toolset, SDKs, caches, and wordlists need substantial disk space. Check
 
 ## Validation
 
-The devcontainer’s startup check verifies Linux, the configured Zsh login shell, Git access to the selected worktree, interactive shell checkout selection, Neovim startup, and the tmux prefix from this repository’s configuration. It uses an isolated tmux socket and removes that server even when a check fails.
+The devcontainer’s startup check verifies Linux, the configured Zsh login shell, Git access to the checkout, interactive shell checkout selection, Neovim startup, and the tmux prefix from this repository’s configuration. It uses an isolated tmux socket and removes that server even when a check fails.
 
 The desktop and clipboard operations listed above are outside this startup check.
