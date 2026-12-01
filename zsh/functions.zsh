@@ -1,7 +1,3 @@
-####################
-# functions
-####################
-
 function wt-pull-all() {
     emulate -L zsh
     setopt pipe_fail
@@ -149,7 +145,6 @@ function daily() {
     tmux new-window -n "${date}" "nvim '${note}'" 2>/dev/null || nvim "$note"
 }
 
-# print available colors and their numbers
 function colours() {
     for i in {0..255}; do
         printf "\x1b[38;5;${i}m colour${i}"
@@ -187,7 +182,6 @@ bindkey -M vicmd '\es' sesh-sessions
 bindkey -M viins '\es' sesh-sessions
 
 function cx() { cd "$@" && l; }
-# Create a new directory and enter it
 function md() {
     mkdir -p "$@" && cd "$@"
 }
@@ -211,8 +205,6 @@ fi
 
 }
 
-# Create a new secure code review worktree
-# Usage: newreview <name> [-i <issue-number>] [-p]
 function newreview(){
   if [[ ! -d $CODE_DIR/clitools ]]; then
     echo "clitools not found. Cloning..."
@@ -234,30 +226,24 @@ function hist() {
     history | awk '{a[$2]++}END{for(i in a){print a[i] " " i}}' | sort -rn | head
 }
 
-# find shorthand
 function f() {
     find . -name "$1"
 }
 
 
-# Start an HTTP server from a directory, optionally specifying the port
 function server() {
     # local port="${1:-8000}"
     # open "http://localhost:${port}/"
-    # Set the default Content-Type to `text/plain` instead of `application/octet-stream`
-    # And serve everything as UTF-8 (although not technically correct, this doesn’t break anything for binary files)
     # python3 -c $'import SimpleHTTPServer;\nmap = SimpleHTTPServer.SimpleHTTPRequestHandler.extensions_map;\nmap[""] = "text/plain";\nfor key, value in map.items():\n\tmap[key] = value + ";charset=UTF-8";\nSimpleHTTPServer.test();' "$port"
     python3 -m http.server
 }
 
 
-# take this repo and copy it to somewhere else minus the .git stuff.
 function gitexport(){
     mkdir -p "$1"
     git archive master | tar -x -C "$1"
 }
 
-# get gzipped size
 function gz() {
     echo "orig size    (bytes): "
     cat "$1" | wc -c
@@ -265,24 +251,20 @@ function gz() {
     gzip -c "$1" | wc -c
 }
 
-# All the dig info
 function digga() {
     dig +nocmd "$1" any +multiline +noall +answer
 }
 
-# Escape UTF-8 characters into their 3-byte format
 function escape() {
     printf "\\\x%s" $(printf "$@" | xxd -p -c1 -u)
-    echo # newline
+    echo
 }
 
-# Decode \x{ABCD}-style Unicode escape sequences
 function unidecode() {
     perl -CO -e '$_ = join(" ", @ARGV); s/\\x\{([0-9A-Fa-f]+)\}/chr(hex($1))/ge; print' -- "$@"
-    echo # newline
+    echo
 }
 
-# Extract archives - use: extract <file>
 # Credits to http://dotfiles.org/~pseup/.bashrc
 function extract() {
     if [ -f $1 ] ; then
@@ -305,7 +287,6 @@ function extract() {
     fi
 }
 
-# syntax highlight the contents of a file or the clipboard and place the result on the clipboard
 function hl() {
     if [ -z "$3" ]; then
         src=$( pbpaste )
@@ -342,7 +323,6 @@ function azdlogin(){
        fi
     az acr login -n "$@" --expose-token --query 'accessToken' -o tsv | podman login -u 00000000-0000-0000-0000-000000000000 --password-stdin "$@.azurecr.io"
 }
-# Add an issue/PR URL to a GitHub project; GHA_OWNER and GHA_PROJECT are set in the private ~/.localrc.
 function gha(){
        gh project item-add "${GHA_PROJECT:?set GHA_PROJECT in ~/.localrc}" --owner "${GHA_OWNER:?set GHA_OWNER in ~/.localrc}" --url "$@"
 }
@@ -479,7 +459,6 @@ function get-azsubcount(){
     count=$(az account list --all | jq '.[].name' | wc | awk '{print $1}')
     echo "You have $count Azure subscriptions"
 }
-## Set DOCKER_HOST to point to Podman socket
 function docker_set_host_to_podman_socket()
 {
     local socket_path="$(podman machine inspect --format '{{.ConnectionInfo.PodmanSocket.Path}}')"
@@ -496,21 +475,12 @@ function drawio-open() {
     open -a draw.io "${files[@]}"
 }
 
-# Scaffold BMAD-METHOD into the current project (Claude Code + Codex).
-# Extra args pass through, e.g. `bmad-init --directory .`.
-# Set GITHUB_TOKEN first to avoid the 60/hr anonymous GitHub API rate limit
-# when the external modules (bmb, cis) resolve their release tags.
 function bmad-init() {
   bmad-method install --yes \
     --modules bmm,bmb,cis \
     --tools claude-code,codex "$@"
 }
 
-# Caido: local instance in the background (proxy :8082 invisible, UI :8081), or a remote one.
-# `caido [--local|--remote [URL]|--url URL] [start|stop|status|logs|fg|url|proxy]`
-# Remote URL: argument, else $CAIDO_REMOTE_URL (set in ~/.localrc). Proxy: $CAIDO_REMOTE_PROXY,
-# else the remote host on $CAIDO_PROXY_PORT. Default mode: $CAIDO_MODE, else local.
-# Pair with `caido-thick up <domain>` for thick clients (local mode).
 function caido() {
   local mode="${CAIDO_MODE:-local}" remote="${CAIDO_REMOTE_URL:-}"
   while (( $# )); do

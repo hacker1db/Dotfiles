@@ -250,9 +250,6 @@ Reinstall an earlier version by checking out the wanted commit in `~/Developer/p
 # Remove the installed CLI (does not touch the application repo)
 rm ~/.local/bin/plan
 
-# Restore a backed-up instruction file (example)
-mv ~/.codex/AGENTS.md.backup.<timestamp> ~/.codex/AGENTS.md
-
 # Clear hosted authentication without deleting local plans
 plan auth logout
 ```

@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Find YouTube videos in RSS category and move them to the video category.
 set -uo pipefail
 
 fetch_page() {
@@ -39,7 +38,6 @@ while true; do
   page_count=$(echo "$local_result" | jq '.results | length // 0')
   total_scanned=$((total_scanned + page_count))
 
-  # YouTube videos in new/later/feed locations not yet in video category
   docs=$(echo "$local_result" | jq '[
     .results[] |
     select(

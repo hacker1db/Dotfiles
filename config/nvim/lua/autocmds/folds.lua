@@ -1,7 +1,5 @@
--- Per-filetype fold overrides
 local augroup = vim.api.nvim_create_augroup("FiletypeFolds", { clear = true })
 
--- Markdown: treesitter foldexpr, folds start open
 vim.api.nvim_create_autocmd("FileType", {
     group = augroup,
     pattern = "markdown",
@@ -12,7 +10,6 @@ vim.api.nvim_create_autocmd("FileType", {
     end,
 })
 
--- JSON: disable folding entirely
 vim.api.nvim_create_autocmd("FileType", {
     group = augroup,
     pattern = { "json", "jsonc" },
@@ -21,7 +18,6 @@ vim.api.nvim_create_autocmd("FileType", {
     end,
 })
 
--- PowerShell: syntax-based folding
 vim.api.nvim_create_autocmd("FileType", {
     group = augroup,
     pattern = "ps1",

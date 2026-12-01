@@ -65,6 +65,16 @@ checkout_root() {
     print -r -- "$container/$name"
 }
 
+if [[ -n "${ZEROBIT_HOME:-}" ]]; then
+    zerobit_dir="${ZEROBIT_HOME/#\~/$HOME}"
+elif [[ "$OSTYPE" == darwin* ]]; then
+    zerobit_dir="$HOME/Library/Application Support/Zerobit Code"
+elif [[ "${XDG_DATA_HOME:-}" == /* ]]; then
+    zerobit_dir="$XDG_DATA_HOME/zerobit-code"
+else
+    zerobit_dir="$HOME/.local/share/zerobit-code"
+fi
+
 typeset -a destinations=() sources=() skipped=()
 typeset -a candidates=(
     "$HOME"/.*(ND@)
@@ -73,7 +83,8 @@ typeset -a candidates=(
     "$HOME"/.copilot/*(N@)
     "$HOME"/.copilot/hooks/*(N@)
     "$HOME"/.gemini/*(N@)
-    "$HOME"/.t3/userdata/providers/antigravity/*/GEMINI.md(N@)
+    "$zerobit_dir"/userdata/{client-settings,keybindings}.json(N@)
+    "$zerobit_dir"/userdata/providers/antigravity/*/GEMINI.md(N@)
     "$HOME"/.config/*(ND@)
 )
 typeset destination link root relative replacement

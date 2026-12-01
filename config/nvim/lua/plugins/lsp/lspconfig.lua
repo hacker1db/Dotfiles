@@ -2,7 +2,6 @@ return {
     "neovim/nvim-lspconfig",
     event = { "BufReadPre", "BufNewFile" },
     dependencies = {
-        -- required for v2 flow
         "williamboman/mason.nvim",
         "williamboman/mason-lspconfig.nvim",
 
@@ -10,13 +9,10 @@ return {
         { "folke/neodev.nvim",                   opts = {} },
     },
     config = function()
-        -- requires
         local mason_lspconfig = require("mason-lspconfig")
 
-        -- capabilities for blink.cmp
         local capabilities = require('blink.cmp').get_lsp_capabilities()
 
-        -- diagnostic signs (per-severity) -- Fix for deprecated `vim.lsp.diagnostic` API
         local signs = {
             [vim.diagnostic.severity.ERROR] = { text = " ", numhl = "DiagnosticSignError", linehl = "" },
             [vim.diagnostic.severity.WARN]  = { text = " ", numhl = "DiagnosticSignWarn", linehl = "" },
@@ -31,12 +27,8 @@ return {
             severity_sort = true,
         })
 
-        -- mason-lspconfig v2 ignores `handlers`; configure servers through vim.lsp.config
-        -- before setup() so automatic_enable starts them with these settings.
-        -- default for every server
         vim.lsp.config("*", { capabilities = capabilities })
 
-        -- ===== per-server overrides (kept from your config) =====
         local servers = {
             svelte = {
                 on_attach = function(client, _)
@@ -64,7 +56,7 @@ return {
                 settings = {
                     Lua = {
                         runtime = {
-                            version = "LuaJIT", -- Neovim uses LuaJIT
+                            version = "LuaJIT",
                         },
                         diagnostics = {
                             globals = { "vim" },
@@ -123,7 +115,7 @@ return {
             yamlls = {
                 settings = {
                     yaml = {
-                        schemaStore = { enable = true }, -- prefer maintained store
+                        schemaStore = { enable = true },
                         schemas = {
                             kubernetes = {
                                 "/*.yaml", "/*.yml",
@@ -142,7 +134,6 @@ return {
             },
 
             astro = {
-                -- more forgiving root patterns
                 root_markers = { "astro.config.*", "package.json", ".git" },
             },
 
@@ -168,10 +159,8 @@ return {
                 },
             },
 
-            -- (optional) custom server: azure_pipelines_ls
             azure_pipelines_ls = {
                 cmd = { "azure-pipelines-language-server", "--stdio" },
-                -- include yaml/yml so the LS can attach if you don't set a custom ft
                 filetypes = { "azure-pipelines", "azure-pipelines.yml", "pipelines", "yaml", "yml" },
                 root_markers = { ".git", ".azure-pipelines", "azure-pipelines.yml" },
                 settings = {
@@ -201,7 +190,6 @@ return {
 
         mason_lspconfig.setup({
             ensure_installed = {
-                -- keep every server you listed
                 "svelte",
                 "graphql",
                 "emmet_ls",
@@ -222,9 +210,7 @@ return {
                 "astro",
                 "markdown_oxide",
                 "harper_ls",
-                -- azure_pipelines_ls is custom; mason won't install it automatically
             },
-            -- installed servers are enabled via vim.lsp.enable() using the configs above
             automatic_enable = true,
         })
     end,

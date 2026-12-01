@@ -8,7 +8,6 @@ local d = ls.dynamic_node
 
 local template_dir = vim.fn.expand("~/notes/SecondBrain/4.Resources/Templates")
 
---- Read a template file and return its lines with {{title}} replaced by a placeholder marker
 local function read_template(filename)
     local path = template_dir .. "/" .. filename
     local file = io.open(path, "r")
@@ -20,8 +19,6 @@ local function read_template(filename)
     return content
 end
 
---- Build a snippet that reads a template file at expansion time,
---- replaces {{title}} with an insert node and {{date:*}} with today's date
 local function template_snippet(trig, name, filename)
     return s({ trig = trig, name = name, desc = "Insert " .. name .. " from templates folder" }, {
         d(1, function()
@@ -30,9 +27,7 @@ local function template_snippet(trig, name, filename)
                 return sn(nil, { t("ERROR: Could not read " .. filename) })
             end
 
-            -- Replace date placeholders with today's date
             content = content:gsub("{{date:%s*(.-)%s*}}", function(fmt)
-                -- Convert Obsidian date format to Lua os.date format
                 local lua_fmt = fmt
                     :gsub("YYYY", "%%Y")
                     :gsub("yyyy", "%%Y")
@@ -46,18 +41,14 @@ local function template_snippet(trig, name, filename)
             end)
             content = content:gsub("{{date}}", os.date("%%Y-%%m-%%d"))
 
-            -- Strip Templater code blocks (<%* ... %>)
             content = content:gsub("<%*.-%%>", "")
-            -- Strip Templater includes
             content = content:gsub("<%.-%%>", "")
 
-            -- Split {{title}} handling: replace first occurrence with insert node
             local before, after = content:match("^(.-){{title}}(.*)$")
             if before then
                 local before_lines = vim.split(before, "\n", { plain = true })
                 local after_lines = vim.split(after, "\n", { plain = true })
 
-                -- The last line of 'before' and first line of 'after' are on the same line as the insert node
                 local last_before = table.remove(before_lines)
                 local first_after = table.remove(after_lines, 1)
 
@@ -67,7 +58,6 @@ local function template_snippet(trig, name, filename)
                 end
                 if last_before and last_before ~= "" then
                     if #before_lines > 0 then
-                        -- Add the last before line joined with previous
                         table.insert(nodes, t({ "", last_before }))
                     else
                         table.insert(nodes, t(last_before))
@@ -94,7 +84,6 @@ local function template_snippet(trig, name, filename)
 
                 return sn(nil, nodes)
             else
-                -- No {{title}} placeholder, just insert the whole file
                 local lines = vim.split(content, "\n", { plain = true })
                 return sn(nil, { t(lines) })
             end

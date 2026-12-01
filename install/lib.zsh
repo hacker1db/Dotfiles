@@ -1,7 +1,5 @@
 #!/usr/bin/env zsh
 export DOTFILES="${${(%):-%x}:A:h:h}"
-# Steps call helpers from bin/ (skillctl, claude-tmux-cleanup). A fresh
-# bootstrap shell, or one from before a checkout moved, lacks this bin on PATH.
 path=("$DOTFILES/bin" ${path:#$DOTFILES/bin})
 export PATH
 
@@ -20,6 +18,18 @@ load_brew_env() {
     return 1
 }
 
+zerobit_home() {
+    if [[ -n "${ZEROBIT_HOME:-}" ]]; then
+        print -r -- "${ZEROBIT_HOME/#\~/$HOME}"
+    elif [[ "$OSTYPE" == darwin* ]]; then
+        print -r -- "$HOME/Library/Application Support/Zerobit Code"
+    elif [[ "${XDG_DATA_HOME:-}" == /* ]]; then
+        print -r -- "$XDG_DATA_HOME/zerobit-code"
+    else
+        print -r -- "$HOME/.local/share/zerobit-code"
+    fi
+}
+
 deferred_installs_file() { print "${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/deferred-installs" }
 
 link_file() {
@@ -32,17 +42,13 @@ link_file() {
     elif [[ -d "$dest" && -z "$(print -l -- "$dest"/*(DN[1]))" ]]; then
         rmdir "$dest" && ln -sfn "$src" "$dest"
         print "Replaced empty $dest with link -> $src"
+    elif [[ -f "$dest" && -f "$src" ]] && cmp -s "$src" "$dest"; then
+        ln -sfn "$src" "$dest.link.$$" && mv -f "$dest.link.$$" "$dest"
+        print "Replaced $dest (same content) with link -> $src"
     else
-        print "$dest exists and is not a symlink; skipping."
+        warning "Left $dest in place: it differs from $src. To use the dotfiles version, run: rm ${(qq)dest} && ${(qq)DOTFILES}/install.sh link"
+        return 1
     fi
-}
-
-backup_path() {
-    local candidate="$1.backup.$(date +%Y%m%d%H%M%S)" n=0
-    while [[ -e "$candidate" || -L "$candidate" ]]; do
-        candidate="$1.backup.$(date +%Y%m%d%H%M%S).$((++n))"
-    done
-    print "$candidate"
 }
 
 find_github_checkout() {
@@ -200,9 +206,6 @@ op_agent_put_first() {
     ' "$file" > "$tmp" && chmod 600 "$tmp" && mv -f "$tmp" "$file"
 }
 
-# pnpm comes from its standalone installer (https://get.pnpm.io), not Homebrew,
-# so `pnpm self-update` works. PNPM_NO_MODIFY_PATH keeps it from editing the
-# linked ~/.zshrc; zshrc.symlink already puts $PNPM_HOME/bin on PATH.
 ensure_pnpm() {
     local default_home="$HOME/.local/share/pnpm"
     [[ "$OSTYPE" != darwin* ]] || default_home="$HOME/Library/pnpm"

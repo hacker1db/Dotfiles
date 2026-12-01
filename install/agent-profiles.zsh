@@ -12,7 +12,18 @@ codex_generated="$codex_dir/.local/profiles"
 key_file="${FOUNDRY_PROXY_KEY_FILE:-$HOME/.config/foundry-entra-proxy/client.key}"
 plan_root="${PLAN_HOME:-$HOME/notes/SecondBrain/4.Resources/plans}"
 marker="# Codex-managed state below this line is kept when the installer regenerates the profile."
-t3_settings="$HOME/.t3/userdata/settings.json"
+if [[ -n "${ZEROBIT_HOME:-}" ]]; then
+    zerobit_dir="${ZEROBIT_HOME/#\~/$HOME}"
+elif [[ "$OSTYPE" == darwin* ]]; then
+    zerobit_dir="$HOME/Library/Application Support/Zerobit Code"
+elif [[ "${XDG_DATA_HOME:-}" == /* ]]; then
+    zerobit_dir="$XDG_DATA_HOME/zerobit-code"
+else
+    zerobit_dir="$HOME/.local/share/zerobit-code"
+fi
+typeset -a zb_targets=(
+    "$zerobit_dir/userdata/settings.json" "Zerobit Code"
+)
 typeset -A codex_links=(
     AGENTS.md "$root/global/AGENTS.md"
     hooks.json "$codex_dir/hooks.json"
@@ -47,7 +58,7 @@ typeset -a drives=("$HOME"/OneDrive*(N))
 [[ "${#drives}" -le 1 ]] || die "Expected at most one ~/OneDrive* directory, found ${#drives}."
 localrc_target="${drives[1]:-}/Personal/.localrc"
 if [[ "${#drives}" -eq 0 ]]; then
-    : # no OneDrive on this machine (Linux); use whatever ~/.localrc exists
+    :
 elif [[ ! -f "$localrc_target" ]]; then
     die "OneDrive has not synced $localrc_target yet."
 elif [[ -L "$HOME/.localrc" && "$(readlink "$HOME/.localrc")" == "$localrc_target" ]]; then
@@ -128,8 +139,10 @@ link_item() {
         problem "$dest is not linked to $src"
     elif [[ -L "$dest" || ! -e "$dest" ]]; then
         ln -sfn "$src" "$dest" && print "Linked $dest -> $src"
+    elif [[ -f "$dest" && -f "$src" ]] && cmp -s "$src" "$dest"; then
+        ln -sfn "$src" "$dest.link.$$" && mv -f "$dest.link.$$" "$dest" && print "Replaced $dest (same content) with link -> $src"
     else
-        problem "$dest exists and is not a symlink; skipping."
+        problem "Left $dest in place: it differs from $src. To use the dotfiles version, run: rm ${(qq)dest} && ${(qq)root}/install.sh link"
     fi
 }
 
@@ -164,24 +177,26 @@ install_fleet() {
     CLAUDE_CONFIG_DIR="$dir" fleet install </dev/null >/dev/null || problem "fleet install failed for $dir"
 }
 
-sync_t3_claude() {
-    [[ -f "$t3_settings" ]] || return 0
-    local want
-    want="$(jq --arg bin "claude-$1" --arg home "~/.claude-$1" --arg name ".claude-$1" --arg profile "$1" '
-        if (.providerInstances | type) == "object" then
-            .providerInstances |= with_entries(
-                (.value.config.homePath // "") as $h
-                | if .value.driver == "claudeAgent" and (($h | contains($name)) or ($profile == "personal" and ($h == "" or $h == "~/.claude")))
-                then .value.config += {homePath: $home, binaryPath: $bin}
-                else . end)
-        else . end' "$t3_settings" 2>/dev/null)" || { problem "Could not parse $t3_settings"; return }
-    [[ "$want" != "$(jq . "$t3_settings")" ]] || return 0
-    if [[ "$check" -eq 1 ]]; then
-        problem "T3 Code: a Claude instance for $1 has the wrong home or binary in $t3_settings"
-    else
-        print -r -- "$want" > "$t3_settings.tmp" && cat "$t3_settings.tmp" > "$t3_settings" && rm "$t3_settings.tmp" &&
-            print "Pointed the T3 Code Claude $1 instance at ~/.claude-$1 (restart T3 Code to apply)"
-    fi
+sync_zb_claude() {
+    local zb_settings app want
+    for zb_settings app in "${zb_targets[@]}"; do
+        [[ -f "$zb_settings" ]] || continue
+        want="$(jq --arg bin "claude-$1" --arg home "~/.claude-$1" --arg name ".claude-$1" --arg profile "$1" '
+            if (.providerInstances | type) == "object" then
+                .providerInstances |= with_entries(
+                    (.value.config.homePath // "") as $h
+                    | if .value.driver == "claudeAgent" and (($h | contains($name)) or ($profile == "personal" and ($h == "" or $h == "~/.claude")))
+                    then .value.config += {homePath: $home, binaryPath: $bin}
+                    else . end)
+            else . end' "$zb_settings" 2>/dev/null)" || { problem "Could not parse $zb_settings"; continue }
+        [[ "$want" != "$(jq . "$zb_settings")" ]] || continue
+        if [[ "$check" -eq 1 ]]; then
+            problem "$app: a Claude instance for $1 has the wrong home or binary in $zb_settings"
+        else
+            print -r -- "$want" > "$zb_settings.tmp" && cat "$zb_settings.tmp" > "$zb_settings" && rm "$zb_settings.tmp" &&
+                print "Pointed the $app Claude $1 instance at ~/.claude-$1 (restart $app to apply)"
+        fi
+    done
 }
 
 [[ ! -L "$generated" && ! -L "${generated:h}" ]] || die "Refusing symlinked generated directory: $generated"
@@ -209,7 +224,7 @@ for profile in personal subscription foundry; do
         [[ -f "$target" && "$(jq -S . "$target")" == "$want" ]] || problem "$profile: generated settings are stale"
         [[ -d "$dir/skills" && ! -L "$dir/skills" ]] || problem "$profile: $dir/skills must be a real directory"
         link_profile_items "$dir" "$profile"
-        sync_t3_claude "$profile"
+        sync_zb_claude "$profile"
         continue
     fi
 
@@ -219,12 +234,7 @@ for profile in personal subscription foundry; do
         print -r -- "$want" > "$target.tmp" && mv "$target.tmp" "$target" && print "Generated $target"
     fi
     chmod 600 "$target"
-    if [[ ! -L "$dest" || "$(readlink "$dest")" != "$target" ]]; then
-        if [[ -e "$dest" || -L "$dest" ]]; then
-            mv "$dest" "$dest.backup.$(date +%Y%m%d%H%M%S)" && print "Backed up existing $dest"
-        fi
-        ln -s "$target" "$dest" && print "Linked $dest -> $target"
-    fi
+    link_item "$target" "$dest"
     link_profile_items "$dir" "$profile"
     [[ ! -L "$dir/skills" ]] || die "Refusing symlinked skills directory: $dir/skills"
     mkdir -p "$dir/skills"
@@ -235,7 +245,7 @@ for profile in personal subscription foundry; do
     fi
     install_plugins "$dir" "$want"
     install_fleet "$dir"
-    sync_t3_claude "$profile"
+    sync_zb_claude "$profile"
     print "Profile ready: claude $profile ($dir)"
 done
 
@@ -266,23 +276,25 @@ state_part() {
     awk -v m="$marker" 'found { print } $0 == m { found = 1 }' "$1"
 }
 
-sync_t3_codex() {
-    [[ -f "$t3_settings" ]] || return 0
-    local want
-    want="$(jq --arg bin "$root/bin/codex-foundry" --arg home "~/.codex-$1" --arg name ".codex-$1" '
-        if (.providerInstances | type) == "object" then
-            .providerInstances |= with_entries(
-                if .value.driver == "codex" and (((.value.config.homePath // "") + " " + (.value.config.shadowHomePath // "")) | contains($name))
-                then .value.config += {homePath: $home, shadowHomePath: "", binaryPath: $bin}
-                else . end)
-        else . end' "$t3_settings" 2>/dev/null)" || { problem "Could not parse $t3_settings"; return }
-    [[ "$want" != "$(jq . "$t3_settings")" ]] || return 0
-    if [[ "$check" -eq 1 ]]; then
-        problem "T3 Code: a Codex instance for $1 has the wrong home, shadow home or binary in $t3_settings"
-    else
-        print -r -- "$want" > "$t3_settings.tmp" && cat "$t3_settings.tmp" > "$t3_settings" && rm "$t3_settings.tmp" &&
-            print "Pointed the T3 Code Codex $1 instance at ~/.codex-$1 (restart T3 Code to apply)"
-    fi
+sync_zb_codex() {
+    local zb_settings app want
+    for zb_settings app in "${zb_targets[@]}"; do
+        [[ -f "$zb_settings" ]] || continue
+        want="$(jq --arg bin "$root/bin/codex-foundry" --arg home "~/.codex-$1" --arg name ".codex-$1" '
+            if (.providerInstances | type) == "object" then
+                .providerInstances |= with_entries(
+                    if .value.driver == "codex" and (((.value.config.homePath // "") + " " + (.value.config.shadowHomePath // "")) | contains($name))
+                    then .value.config += {homePath: $home, shadowHomePath: "", binaryPath: $bin}
+                    else . end)
+            else . end' "$zb_settings" 2>/dev/null)" || { problem "Could not parse $zb_settings"; continue }
+        [[ "$want" != "$(jq . "$zb_settings")" ]] || continue
+        if [[ "$check" -eq 1 ]]; then
+            problem "$app: a Codex instance for $1 has the wrong home, shadow home or binary in $zb_settings"
+        else
+            print -r -- "$want" > "$zb_settings.tmp" && cat "$zb_settings.tmp" > "$zb_settings" && rm "$zb_settings.tmp" &&
+                print "Pointed the $app Codex $1 instance at ~/.codex-$1 (restart $app to apply)"
+        fi
+    done
 }
 
 unlink_legacy_overlay
@@ -306,7 +318,7 @@ for profile in foundry; do
         [[ "$(managed_part "$target")" == "$want" ]] || problem "codex $profile: generated config is stale"
         [[ ! -e "$dir/auth.json" ]] || problem "codex $profile: $dir/auth.json holds a ChatGPT login; remove it, Foundry uses the proxy key"
         for item in ${(k)codex_links}; do link_item "${codex_links[$item]}" "$dir/$item"; done
-        sync_t3_codex "$profile"
+        sync_zb_codex "$profile"
         continue
     fi
 
@@ -318,12 +330,7 @@ for profile in foundry; do
         mv "$target.tmp" "$target" && print "Generated $target"
     fi
     chmod 600 "$target"
-    if [[ ! -L "$dest" || "$(readlink "$dest")" != "$target" ]]; then
-        if [[ -e "$dest" || -L "$dest" ]]; then
-            mv "$dest" "$dest.backup.$(date +%Y%m%d%H%M%S)" && print "Backed up existing $dest"
-        fi
-        ln -s "$target" "$dest" && print "Linked $dest -> $target"
-    fi
+    link_item "$target" "$dest"
     for item in ${(k)codex_links}; do link_item "${codex_links[$item]}" "$dir/$item"; done
     [[ ! -e "$dir/auth.json" ]] || problem "codex $profile: $dir/auth.json holds a ChatGPT login; remove it, Foundry uses the proxy key"
     [[ ! -L "$dir/skills" ]] || die "Refusing symlinked skills directory: $dir/skills"
@@ -333,7 +340,7 @@ for profile in foundry; do
     else
         problem "skillctl is not installed; $dir/skills left empty"
     fi
-    sync_t3_codex "$profile"
+    sync_zb_codex "$profile"
     print "Profile ready: codex $profile ($dir)"
 done
 

@@ -1,15 +1,8 @@
-# General ack Settings
-##########################################################
-
-# only search with case-sensitivity if there is mixed case
 --smart-case
-# follow symlinks
 --follow
 
-# ignore directories
 --ignore-dir=node_modules
 
-# added file types
 --type-set=css=.css,.less,.scss,.styl
 --type-set=styl=.styl
 --type-set=less=.less

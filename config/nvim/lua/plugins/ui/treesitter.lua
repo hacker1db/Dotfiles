@@ -8,11 +8,8 @@ return {
             local ts = require("nvim-treesitter")
             ts.setup()
             vim.opt.rtp:remove(plugin.dir)
-            -- Append runtime/ so queries are found without prepending the plugin root,
-            -- which would override user queries in ~/.config/nvim (e.g. queries/vim/highlights.scm)
             vim.opt.rtp:append(plugin.dir .. "/runtime")
 
-            -- The main branch no longer installs parsers or enables features from setup()
             ts.install({
                 "bash", "c_sharp", "css", "html", "javascript", "json", "lua", "markdown",
                 "markdown_inline", "python", "rust", "tsx", "typescript", "vim", "yaml", "astro",
@@ -38,7 +35,6 @@ return {
                 if vim.list_contains(ts.get_installed("parsers"), lang) then
                     start(buf, lang)
                 else
-                    -- auto_install equivalent: install the missing parser, then start
                     ts.install({ lang }):await(function(err)
                         if not err then
                             vim.schedule(function() start(buf, lang) end)
@@ -53,7 +49,6 @@ return {
                     attach(ev.buf, ev.match)
                 end,
             })
-            -- Buffers whose FileType fired before this plugin loaded
             for _, buf in ipairs(vim.api.nvim_list_bufs()) do
                 if vim.api.nvim_buf_is_loaded(buf) and vim.bo[buf].filetype ~= "" then
                     attach(buf, vim.bo[buf].filetype)
@@ -95,7 +90,6 @@ return {
                 select = { lookahead = true },
             })
 
-            -- The main branch does not create mappings from config tables
             local ts_select = require("nvim-treesitter-textobjects.select")
             local swap = require("nvim-treesitter-textobjects.swap")
             for lhs, query in pairs({

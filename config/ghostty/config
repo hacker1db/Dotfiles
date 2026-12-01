@@ -1,8 +1,6 @@
-# Appearance Settings
 background-opacity = 0.87
 background-blur = true
-# Color Scheme - linkarzu custom palette
-theme = Eldritch
+theme = Dark-Night
 link-url = true
 window-decoration = true
 window-padding-balance = true
@@ -12,7 +10,6 @@ window-padding-x = 11
 shell-integration-features = no-cursor,sudo
 bold-is-bright = true
 
-# Font Settings
 font-family = "JetBrains Mono"
 font-style = "italic"
 font-size = 14
@@ -27,4 +24,3 @@ copy-on-select = clipboard
 # Animated cursor shaders from nicknisi/dotfiles (MIT)
 custom-shader-animation = true
 custom-shader = shaders/cursor_smear.glsl
-# custom-shader = shaders/cursor_blaze_no_trail.glsl

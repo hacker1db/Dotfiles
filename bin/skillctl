@@ -10,7 +10,6 @@ else
     exit 1
 fi
 
-# Tab completion runs on every keypress; reuse the last build instead of rebuilding.
 case "${1:-}" in
 __complete | __completeNoDesc | completion)
     if [ -x "$skillctl_checkout/skillctl" ]; then

@@ -7,9 +7,6 @@ if [[ -o interactive ]]; then
     unset _zsh_module_dir
 fi
 
-# Derive DOTFILES from this file's real path only when ~/.zshrc is still the
-# symlink. Installers like `pnpm setup` rewrite ~/.zshrc as a plain copy, which
-# would resolve to $HOME/.. — fall back to the value ~/.zshenv already exported.
 _zshrc_path="${${(%):-%N}:A}"
 if [[ ${_zshrc_path:t} == zshrc.symlink ]]; then
     export DOTFILES="${_zshrc_path:h:h}"
@@ -26,7 +23,6 @@ if [[ -d $DOTFILES/zsh/functions ]]; then
 fi
 
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
-# initialize autocomplete
 autoload -U compinit add-zsh-hook
 _zcompdump="$HOME/.zcompdump-$ZSH_VERSION"
 _zcompdirs=(${^fpath}(N-/e:'[[ $REPLY -nt $_zcompdump ]]':))
@@ -37,7 +33,6 @@ else
     touch "$_zcompdump"
 fi
 unset _zcompdump _zcompdirs
-# Reevaluate the prompt string each time it's displaying a prompt
 autoload bashcompinit && bashcompinit
 setopt prompt_subst
 if command -v kubectl &> /dev/null; then
@@ -54,28 +49,24 @@ if command -v tailscale &> /dev/null; then
 fi
 setopt COMPLETE_ALIASES
 export MANPAGER="sh -c 'col -bx | bat -l man -p'"
-export REPORTTIME=10 # display how long all tasks over 10 seconds take
+export REPORTTIME=10
 export KEYTIMEOUT=1  # 10ms delay for key sequences
 
 [[ -e ~/.terminfo ]] && export TERMINFO_DIRS=~/.terminfo:/usr/share/terminfo 
-# define the code (Developer) directory
 if [[ -d ~/Developer ]]; then
     export CODE_DIR=~/Developer
 fi
 
 
 
-# source all .zsh files inside of the zsh/ directory
 for config ($ZSH/**/*.zsh) source $config
 
 if [[ -a ~/.localrc ]]; then
     source ~/.localrc
 fi
 
-# adding path directory for custom scripts
 export PATH=$DOTFILES/bin:$PATH
 
-# check for custom bin directory and add to path
 if [[ -d ~/bin ]]; then
     export PATH=~/bin:$PATH
 fi
@@ -114,6 +105,12 @@ if [ -f $HOME/.fzf.zsh ]; then
   export FZF_DEFAULT_OPTS="--color bg:-1,bg+:-1,fg:-1,fg+:#feffff,hl:#993f84,hl+:#d256b5,info:#676767,prompt:#676767,pointer:#676767"
 fi
 
+if [[ -r "$HOME/.config/theme/current" ]]; then
+  _theme_env="$HOME/.config/theme/$(<"$HOME/.config/theme/current").zsh"
+  [[ -r "$_theme_env" ]] && source "$_theme_env"
+  unset _theme_env
+fi
+
 export PATH="$PATH":"$HOME/.pub-cache/bin"
 export PATH="$PATH:$HOME/.dotnet/tools"
 
@@ -132,9 +129,6 @@ if [[ -x "$(command -v zoxide)" ]]; then
     eval "$(zoxide init zsh --hook pwd --cmd cd)"
 fi
 
-# pnpm may be self-installed under PNPM_HOME, so key off the directory rather
-# than `command -v pnpm` (which can't see it until PATH is set). This replaces
-# the block `pnpm setup` would otherwise append to ~/.zshrc — don't run it.
 if [[ "$OSTYPE" == darwin* ]]; then
     : ${PNPM_HOME:=$HOME/Library/pnpm}
 else
@@ -147,7 +141,6 @@ else
     unset PNPM_HOME
 fi
 
-# Prefer the Homebrew-native Claude Code binary over the stale pnpm launcher.
 [[ -n "${HOMEBREW_PREFIX:-}" && -d "$HOMEBREW_PREFIX/bin" ]] && export PATH="$HOMEBREW_PREFIX/bin:$PATH"
 
 export PYENV_ROOT="$HOME/.pyenv"
