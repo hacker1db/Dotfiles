@@ -1,32 +1,31 @@
-#compdef t3m
-# Completion for t3m (bin/t3m): subcommands, live project/thread ids, models.
+#compdef zbm
 
-__t3m_projects() {
+__zbm_projects() {
   local -a items; local id title root
   while IFS=$'\t' read -r id title root; do
     [[ -n $id ]] && items+=("${id}:${title} — ${root/#$HOME/~}")
-  done < <(t3m _projects 2>/dev/null)
-  _describe -t projects 'T3 project' items
+  done < <(zbm _projects 2>/dev/null)
+  _describe -t projects 'project' items
   _path_files -/
 }
 
-__t3m_threads() {
+__zbm_threads() {
   local -a items; local id project title updated
   while IFS=$'\t' read -r id project title updated; do
     [[ -n $id ]] && items+=("${id//:/\\:}:${updated} [${project}] ${title}")
-  done < <(t3m _threads 2>/dev/null)
-  _describe -V -t threads 'T3 thread' items
+  done < <(zbm _threads 2>/dev/null)
+  _describe -V -t threads 'thread' items
 }
 
-__t3m_models() {
+__zbm_models() {
   local -a items; local provider slug name
   while IFS=$'\t' read -r provider slug name; do
     [[ -n $slug ]] && items+=("${slug//:/\\:}:${name:-$provider}")
-  done < <(t3m _models 2>/dev/null)
+  done < <(zbm _models 2>/dev/null)
   _describe -t models 'model' items
 }
 
-_t3m() {
+_zbm() {
   local -a cmds
   cmds=(
     'projects:pick a project, then act on it'
@@ -48,24 +47,13 @@ _t3m() {
     'pair:pair a phone'
     'status:service and remote access status'
     'service:manage the background service'
-    'doctor:check and repair T3 data'
-    'update:update t3'
+    'doctor:check and repair Zerobit data'
+    'update:update zerobit'
     'help:show help'
   )
 
-  if [[ $words[2] == --target ]]; then
-    if (( CURRENT == 3 )); then
-      compadd -- t3 zerobit
-      return
-    fi
-    local -x T3_TARGET=$words[3]
-    words=($words[1] $words[4,-1])
-    (( CURRENT -= 2 ))
-  fi
-
   if (( CURRENT == 2 )); then
-    [[ $PREFIX == -* ]] && compadd -- --target
-    _describe -t commands 't3m command' cmds
+    _describe -t commands 'zbm command' cmds
     return
   fi
 
@@ -73,36 +61,35 @@ _t3m() {
   case $cmd in
     new|n)
       _arguments -s \
-        '--model[model slug]:model:__t3m_models' \
+        '--model[model slug]:model:__zbm_models' \
         '--provider[provider instance id]:provider:(codex claudeAgent antigravity cursor opencode grok)' \
         '--worktree[run in a new worktree based on this ref]:ref:__git_refs' \
         '--branch[branch name for the new worktree]:branch:' \
         '--title[thread title]:title:' \
         '--wait[wait for the reply]' \
         '--pick-model[choose a model with fzf]' \
-        '2:project:__t3m_projects' \
+        '2:project:__zbm_projects' \
         '*:message:' ;;
     send|s)
-      _arguments -s '--wait[wait for the reply]' '2:thread:__t3m_threads' '*:message:' ;;
+      _arguments -s '--wait[wait for the reply]' '2:thread:__zbm_threads' '*:message:' ;;
     steer)
-      _arguments '2:thread:__t3m_threads' '*:message:' ;;
+      _arguments '2:thread:__zbm_threads' '*:message:' ;;
     start)
       _arguments '2:directory:_path_files -/' '*:message:' ;;
     worktree|wt)
       _arguments '--repo[repository]:directory:_path_files -/' '--base[base ref for new]:ref:__git_refs' \
         '2:action:(open add thread new)' '*:path or message:' ;;
     show|web|stop|watch|window)
-      _arguments '2:thread:__t3m_threads' ;;
+      _arguments '2:thread:__zbm_threads' ;;
     threads|ls|t|rename|rm|open)
-      _arguments '2:project:__t3m_projects' '*:title:' ;;
+      _arguments '2:project:__zbm_projects' '*:title:' ;;
     add)
       _arguments '--title[project title]:title:' '2:directory:_path_files -/' ;;
     *)
-      # Pass-through commands: reuse t3's own completion if it is loaded.
-      if (( $+functions[_t3] )); then
-        words[1]=t3; _t3
+      if (( $+functions[_zerobit] )); then
+        words[1]=zerobit; _zerobit
       fi ;;
   esac
 }
 
-_t3m "$@"
+_zbm "$@"

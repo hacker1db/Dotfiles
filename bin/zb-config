@@ -63,10 +63,10 @@ def provider_profiles(root):
     def slug(name):
         value = re.sub(r'[^a-z0-9-]', '-', name.lower()).strip('-')
         if not value:
-            raise ValueError(f'profile name cannot form a T3 instance ID: {name}')
+            raise ValueError(f'profile name cannot form a zb instance ID: {name}')
         return value
 
-    declared = read_json(root / 'config/t3code/profiles.json', {'codexHomes': {}})
+    declared = read_json(root / 'config/zerobit/profiles.json', {'codexHomes': {}})
     claude_labels = declared.get('claudeLabels', {})
     for definition in sorted((root / 'claude/profiles').glob('*/settings.json')):
         name = definition.parent.name
@@ -141,7 +141,7 @@ def configure_providers(args):
         print(f'{name}: {status}; {provider["config"]["homePath"]}')
     if current != updated:
         if args.check:
-            incomplete.append('T3 provider configuration needs reconciliation')
+            incomplete.append('zb provider configuration needs reconciliation')
         elif args.dry_run:
             print(f'Would update: {path}')
         else:
@@ -153,24 +153,23 @@ def configure_providers(args):
             write_json(path, updated)
             print(f'Updated: {path}')
     else:
-        print('T3 provider profiles already match.')
+        print('zb provider profiles already match.')
     for message in incomplete:
         print(message)
     return 2 if incomplete else 0
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Reconcile T3 Code provider profiles. Quit T3 before running.')
+    parser = argparse.ArgumentParser(description='Reconcile Zerobit Code provider profiles. Quit Zerobit Code before running.')
     parser.add_argument('action', choices=('providers',))
-    parser.add_argument('--userdata', type=Path, help='userdata directory (default: ~/.t3/userdata)')
-    parser.add_argument('--zerobit', action='store_true',
-                        help="use Zerobit Code's userdata ($ZEROBIT_HOME or its platform data directory)")
+    parser.add_argument('--userdata', type=Path,
+                        help="userdata directory (default: Zerobit Code's, from $ZEROBIT_HOME or its platform data directory)")
     parser.add_argument('--dry-run', action='store_true')
     parser.add_argument('--check', action='store_true')
     parser.add_argument('--dotfiles-root', type=Path, default=Path(__file__).resolve().parents[1])
     args = parser.parse_args()
     if args.userdata is None:
-        args.userdata = (zerobit_home() if args.zerobit else Path.home() / '.t3') / 'userdata'
+        args.userdata = zerobit_home() / 'userdata'
     return configure_providers(args)
 
 

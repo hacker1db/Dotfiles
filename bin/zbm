@@ -1,106 +1,80 @@
 #!/usr/bin/env bash
-# t3m - fzf menus, tmux popups, and shortcuts for the T3 Code CLI (`t3`) or the
-# Zerobit Code CLI (`zerobit`).
+# zbm - fzf menus, tmux popups, and shortcuts for the Zerobit Code CLI (`zerobit`).
 #
-# Usage: t3m [--target t3|zerobit] COMMAND ...
-#   t3m                              Main menu (pick an action)
-#   t3m projects|p                   Pick a project, then act on it
-#   t3m threads|ls|t [PROJECT]       Pick a thread (all projects, or one), then act on it
-#   t3m new|n [PROJECT] [MSG...]     Start a thread; prompts for anything missing
+# Usage:
+#   zbm                              Main menu (pick an action)
+#   zbm projects|p                   Pick a project, then act on it
+#   zbm threads|ls|t [PROJECT]       Pick a thread (all projects, or one), then act on it
+#   zbm new|n [PROJECT] [MSG...]     Start a thread; prompts for anything missing
 #        [--model SLUG] [--provider ID] [--worktree REF] [--branch NAME] [--title T] [--wait] [--pick-model]
-#   t3m start [DIR]                  Start a thread in DIR's project (default: here), then offer to watch it
-#   t3m send|s [THREAD] [MSG...]     Send a message, queued after a running turn [--wait]
-#   t3m steer [THREAD] [MSG...]      Steer the running turn
-#   t3m stop [THREAD]                Stop the thread
-#   t3m watch [THREAD]               Follow a thread (q quit, s send, e steer, x stop, r refresh)
-#   t3m window [THREAD]              Watch a thread in a new tmux window
-#   t3m show [THREAD]                Show a thread's state and latest messages
-#   t3m web [THREAD]                 Open a thread in the browser (works with the mobile/web app)
-#   t3m add [PATH] [--title T]       Add a project (default: current directory)
-#   t3m rename [PROJECT] [TITLE]     Rename a project
-#   t3m rm [PROJECT]                 Remove a project (asks first)
-#   t3m open [PROJECT]               Open a project in the desktop app
-#   t3m worktree|wt [open|add|thread] [--repo DIR] [PATH|MSG...]
+#   zbm start [DIR]                  Start a thread in DIR's project (default: here), then offer to watch it
+#   zbm send|s [THREAD] [MSG...]     Send a message, queued after a running turn [--wait]
+#   zbm steer [THREAD] [MSG...]      Steer the running turn
+#   zbm stop [THREAD]                Stop the thread
+#   zbm watch [THREAD]               Follow a thread (q quit, s send, e steer, x stop, r refresh)
+#   zbm window [THREAD]              Watch a thread in a new tmux window
+#   zbm show [THREAD]                Show a thread's state and latest messages
+#   zbm web [THREAD]                 Open a thread in the browser (works with the mobile/web app)
+#   zbm add [PATH] [--title T]       Add a project (default: current directory)
+#   zbm rename [PROJECT] [TITLE]     Rename a project
+#   zbm rm [PROJECT]                 Remove a project (asks first)
+#   zbm open [PROJECT]               Open a project in the desktop app
+#   zbm worktree|wt [open|add|thread] [--repo DIR] [PATH|MSG...]
 #                                    Pick a worktree, add it as a project if needed, then open it or start a thread
-#   t3m worktree new BRANCH [--base REF] [--repo DIR]
+#   zbm worktree new BRANCH [--base REF] [--repo DIR]
 #                                    Create a worktree with `wt`, add it as a project, open it
-#   t3m help
+#   zbm help
 #
-# Anything else is passed straight to `t3` (e.g. `t3m pair`, `t3m status`, `t3m service restart`).
+# Anything else is passed straight to `zerobit` (e.g. `zbm pair`, `zbm status`, `zbm service restart`).
 # PROJECT is a project id, title, or a path inside a project. THREAD is a thread id.
 # Without THREAD you pick one from the current directory's project (all projects
 # outside one). The last thread used per project is listed first (marked ★) and
-# is shared with the Neovim :T3* commands. `steer`, `stop`, and `project list`
-# need a newer t3 than 0.1.9.
+# is shared with the Neovim :Zb* commands.
 #
-# Env: T3_TARGET (t3 or zerobit, default t3; --target overrides it),
-#      T3_CLI (CLI command, default "t3"; may include arguments),
-#      T3_BASE_DIR (T3 data dir, exported as T3CODE_HOME; default ~/.t3),
-#      ZEROBIT_CLI, ZEROBIT_BASE_DIR (the same for zerobit: CLI default "zerobit",
-#        data dir exported as ZEROBIT_HOME; inherited T3CODE_* are unset),
-#      T3_START_ARGS (extra `thread start` flags, e.g. "--provider claudeAgent --model claude-haiku-5-5"),
-#      T3M_MESSAGES (show, default 10), T3M_WATCH_MESSAGES (watch, default 15),
-#      T3M_INTERVAL (watch seconds, default 3), T3M_POPUP (set by the tmux bindings).
-# Requires: t3 (or T3_CLI), fzf, sqlite3, python3, jq (wt for `worktree new`).
+# Env: ZEROBIT_CLI (CLI command, default "zerobit"; may include arguments),
+#      ZEROBIT_BASE_DIR (Zerobit data dir, exported as ZEROBIT_HOME; inherited T3CODE_* are unset),
+#      ZB_START_ARGS (extra `thread start` flags, e.g. "--provider claudeAgent --model claude-haiku-5-5"),
+#      ZBM_MESSAGES (show, default 10), ZBM_WATCH_MESSAGES (watch, default 15),
+#      ZBM_INTERVAL (watch seconds, default 3), ZBM_POPUP (set by the tmux bindings).
+# Requires: zerobit (or ZEROBIT_CLI), fzf, sqlite3, python3, jq (wt for `worktree new`).
 
 set -euo pipefail
 
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/$(basename "${BASH_SOURCE[0]}")"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/zerobit-cli/last-threads.json"
 
-TARGET="${T3_TARGET:-t3}"
-if [ "${1:-}" = --target ]; then
-  [ $# -ge 2 ] || { echo "t3m: --target needs t3 or zerobit" >&2; exit 1; }
-  TARGET="$2"; shift 2
-fi
-case "$TARGET" in
-  t3) NAME="T3"; CLI_VALUE="${T3_CLI:-t3}"; BASE_VALUE="${T3_BASE_DIR:-}"; HOME_VAR=T3CODE_HOME ;;
-  zerobit)
-    NAME="Zerobit"; CLI_VALUE="${ZEROBIT_CLI:-zerobit}"; BASE_VALUE="${ZEROBIT_BASE_DIR:-}"; HOME_VAR=ZEROBIT_HOME
-    while IFS= read -r var; do unset "$var"; done < <(compgen -e | grep '^T3CODE_' || true) ;;
-  *) echo "t3m: unknown target '$TARGET' (use t3 or zerobit)" >&2; exit 1 ;;
-esac
-export T3_TARGET="$TARGET"
-STATE="${XDG_STATE_HOME:-$HOME/.local/state}/$TARGET-cli/last-threads.json"
-
-# T3_CLI may hold arguments; split on whitespace and expand a leading ~.
-read -r -a T3 <<<"$CLI_VALUE"
-for i in "${!T3[@]}"; do T3[$i]="${T3[$i]/#\~/$HOME}"; done
-t3() { command "${T3[@]}" "$@"; }
-read -r -a START_ARGS <<<"${T3_START_ARGS:-}"
-# `--base-dir` only works after the subcommand; T3CODE_HOME works everywhere,
-# including fzf preview subshells. State keys get a "<home>::" prefix so thread
-# ids from different T3 homes never mix (same as nvim lua/t3).
+read -r -a ZB <<<"${ZEROBIT_CLI:-zerobit}"
+for i in "${!ZB[@]}"; do ZB[$i]="${ZB[$i]/#\~/$HOME}"; done
+zerobit() { command "${ZB[@]}" "$@"; }
+read -r -a START_ARGS <<<"${ZB_START_ARGS:-}"
+while IFS= read -r var; do unset "$var"; done < <(compgen -e | grep '^T3CODE_' || true)
 KEY_PREFIX=""
-if [ -n "$BASE_VALUE" ]; then
-  export "$HOME_VAR=${BASE_VALUE/#\~/$HOME}"
-  KEY_PREFIX="$(cd -- "${!HOME_VAR}" 2>/dev/null && pwd -P || printf '%s' "${!HOME_VAR}")::"
+if [ -n "${ZEROBIT_BASE_DIR:-}" ]; then
+  export ZEROBIT_HOME="${ZEROBIT_BASE_DIR/#\~/$HOME}"
+  KEY_PREFIX="$(cd -- "$ZEROBIT_HOME" 2>/dev/null && pwd -P || printf '%s' "$ZEROBIT_HOME")::"
 fi
-if [ "$TARGET" = zerobit ]; then
-  if [ -n "${ZEROBIT_HOME:-}" ]; then T3_HOME="$ZEROBIT_HOME"
-  elif [ "$(uname -s)" = Darwin ]; then T3_HOME="$HOME/Library/Application Support/Zerobit Code"
-  elif [[ "${XDG_DATA_HOME:-}" == /* ]]; then T3_HOME="$XDG_DATA_HOME/zerobit-code"
-  else T3_HOME="$HOME/.local/share/zerobit-code"
-  fi
-else
-  T3_HOME="${T3CODE_HOME:-$HOME/.t3}"
+if [ -n "${ZEROBIT_HOME:-}" ]; then ZB_HOME="$ZEROBIT_HOME"
+elif [ "$(uname -s)" = Darwin ]; then ZB_HOME="$HOME/Library/Application Support/Zerobit Code"
+elif [[ "${XDG_DATA_HOME:-}" == /* ]]; then ZB_HOME="$XDG_DATA_HOME/zerobit-code"
+else ZB_HOME="$HOME/.local/share/zerobit-code"
 fi
-DB="$T3_HOME/userdata/statev2.sqlite"
-MANIFEST="$T3_HOME/userdata/model-manifest.json"
-SETTINGS="$T3_HOME/userdata/settings.json"
-if [ -n "${T3M_POPUP:-}" ]; then
+DB="$ZB_HOME/userdata/statev2.sqlite"
+MANIFEST="$ZB_HOME/userdata/model-manifest.json"
+SETTINGS="$ZB_HOME/userdata/settings.json"
+if [ -n "${ZBM_POPUP:-}" ]; then
   FZF_OPTS=(--height=100% --reverse --border=rounded --info=inline)
 else
   FZF_OPTS=(--height=60% --reverse --border=rounded --info=inline)
 fi
 
-die() { printf 't3m: %s\n' "$*" >&2; pause; exit 1; }
+die() { printf 'zbm: %s\n' "$*" >&2; pause; exit 1; }
 info() { printf '\033[90m%s\033[0m\n' "$*" >&2; }
 need() { command -v "$1" >/dev/null 2>&1 || die "missing dependency: $1"; }
 usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$SELF"; }
 # Keep tmux popups open long enough to read an error or result.
 pause() {
-  [ -n "${T3M_POPUP:-}" ] && [ -t 0 ] && { read -r -n1 -s -p $'\033[90m[press a key]\033[0m' </dev/tty || true; echo; }
+  [ -n "${ZBM_POPUP:-}" ] && [ -t 0 ] && { read -r -n1 -s -p $'\033[90m[press a key]\033[0m' </dev/tty || true; echo; }
   return 0
 }
 real() { (cd -- "$1" 2>/dev/null && pwd -P) || printf '%s' "$1"; }
@@ -114,14 +88,12 @@ sql() {
 
 q() { printf "'%s'" "${1//\'/\'\'}"; }  # SQL string literal
 
-# id<TAB>title<TAB>workspace root, most recently updated first. Reads T3's state
-# database; falls back to `t3 project list` when the database is unreadable.
 data_projects() {
   sql "SELECT project_id, title, workspace_root FROM projection_projects
        WHERE deleted_at IS NULL AND archived_at IS NULL
        ORDER BY coalesce(pinned_at, '') DESC, updated_at DESC" && return
   command -v jq >/dev/null 2>&1 || return 0
-  t3 project list --json 2>/dev/null |
+  zerobit project list --json 2>/dev/null |
     jq -r '.[]? | select(.deletedAt == null) | [.id, .title, .workspaceRoot] | @tsv' 2>/dev/null || true
 }
 
@@ -137,7 +109,7 @@ data_threads() {
          AND json_extract(t.payload_json, '$.lineage.parentThreadId') IS NULL $where
        ORDER BY t.updated_at DESC" && return
   [ -n "${1:-}" ] && command -v jq >/dev/null 2>&1 || return 0
-  t3 thread list --project "$1" --json 2>/dev/null |
+  zerobit thread list --project "$1" --json 2>/dev/null |
     jq -r '.[]? | [.threadId, "-", .title, (.status // "")] | @tsv' 2>/dev/null || true
 }
 
@@ -227,13 +199,13 @@ resolve_project() {
       if [ -z "$(data_projects)" ]; then
         id="$root"
       else
-        confirm "No $NAME project contains $(real "$arg"). Add $root?" || die "no project"
-        t3 project add "$root" >&2 || die "${T3[0]##*/} project add failed"
+        confirm "No zb project contains $(real "$arg"). Add $root?" || die "no project"
+        zerobit project add "$root" >&2 || die "zerobit project add failed"
         id="$(project_at "$root")"
       fi
     fi
   fi
-  [ -n "$id" ] || die "no $NAME project matches '$arg'"
+  [ -n "$id" ] || die "no zb project matches '$arg'"
   printf '%s\n' "$id"
 }
 
@@ -243,7 +215,6 @@ project_key() {
   printf '%s%s\n' "$KEY_PREFIX" "$(real "${root:-$1}")"
 }
 
-# --- last-thread state (shared with nvim lua/t3) ------------------------------
 
 last_thread() {
   [ -r "$STATE" ] && command -v jq >/dev/null 2>&1 || return 0
@@ -288,7 +259,7 @@ pick_thread() {  # $1 = optional project id; its last thread comes first (★)
     fzf "${FZF_OPTS[@]}" --delimiter=$'\t' --with-nth=5,4,2,3 --no-sort \
       --prompt='thread> ' --header='enter: select · ctrl-/: toggle preview' \
       --bind 'ctrl-/:toggle-preview' \
-      --preview "$(printf '%q ' "${T3[@]}")thread show --messages 3 {1} 2>&1" \
+      --preview "$(printf '%q ' "${ZB[@]}")thread show --messages 3 {1} 2>&1" \
       --preview-window=right,60%,wrap)" || die "no thread selected"
   cut -f1 <<<"$line"
 }
@@ -319,7 +290,7 @@ read_message() {  # $1 = prompt label; empty input opens $EDITOR
   local msg tmp
   read -r -e -p "${1:-Message} (empty = \$EDITOR): " msg </dev/tty || true
   if [ -z "$msg" ]; then
-    tmp="$(mktemp "${TMPDIR:-/tmp}/t3m-msg.XXXXXX")"
+    tmp="$(mktemp "${TMPDIR:-/tmp}/zbm-msg.XXXXXX")"
     "${EDITOR:-vi}" "$tmp" </dev/tty >/dev/tty
     msg="$(cat "$tmp")"; rm -f "$tmp"
   fi
@@ -369,12 +340,12 @@ cmd_new() {
   [ -n "$worktree" ] && args+=(--worktree "$worktree")
   [ -n "$branch" ] && args+=(--branch "$branch")
   args+=(${extra[@]+"${extra[@]}"})
-  info "t3 ${args[*]}"
+  info "zerobit ${args[*]}"
   if [ "$passthrough" = 1 ]; then
-    printf '%s' "$msg" | t3 "${args[@]}" "$project" -
+    printf '%s' "$msg" | zerobit "${args[@]}" "$project" -
     return
   fi
-  out="$(printf '%s' "$msg" | t3 "${args[@]}" --json "$project" -)" || die "t3 thread start failed"
+  out="$(printf '%s' "$msg" | zerobit "${args[@]}" --json "$project" -)" || die "zerobit thread start failed"
   NEW_THREAD="$(sed -n 's/.*"threadId" *: *"\([^"]*\)".*/\1/p' <<<"$out" | head -1)"
   if [ -z "$NEW_THREAD" ]; then printf '%s\n' "$out"; return; fi
   remember "$NEW_THREAD" "$project"
@@ -401,25 +372,24 @@ cmd_send() {  # $1 = queue|steer, then [--wait] [THREAD] [MSG...]
   thread="$(target_thread "$thread")"
   if [ ${#words[@]} -gt 0 ]; then msg="${words[*]}"; else msg="$(read_message "$mode → $thread")"; fi
   if [ "$mode" = steer ]; then
-    printf '%s' "$msg" | t3 thread steer "$thread" - || die "t3 thread steer failed"
+    printf '%s' "$msg" | zerobit thread steer "$thread" - || die "zerobit thread steer failed"
   else
-    # queue is the default; no --mode keeps t3 <= 0.1.9 working.
-    printf '%s' "$msg" | t3 thread send ${extra[@]+"${extra[@]}"} "$thread" - || die "t3 thread send failed"
+    printf '%s' "$msg" | zerobit thread send ${extra[@]+"${extra[@]}"} "$thread" - || die "zerobit thread send failed"
   fi
   pause
 }
 
 cmd_stop() {
   local thread; thread="$(target_thread "${1:-}")"
-  t3 thread stop "$thread" || die "t3 thread stop failed"
+  zerobit thread stop "$thread" || die "zerobit thread stop failed"
   pause
 }
 
 cmd_watch() {
   local thread; thread="$(target_thread "${1:-}")"
-  local n="${T3M_WATCH_MESSAGES:-15}" every="${T3M_INTERVAL:-3}" key out
+  local n="${ZBM_WATCH_MESSAGES:-15}" every="${ZBM_INTERVAL:-3}" key out
   while :; do
-    out="$(t3 thread show --messages "$n" "$thread" 2>&1)" || true
+    out="$(zerobit thread show --messages "$n" "$thread" 2>&1)" || true
     printf '\033[H\033[2J%s\n\n\033[90m%s · every %ss · q quit · s send · e steer · x stop · r refresh\033[0m\n' \
       "$out" "$(date +%H:%M:%S)" "$every"
     key=""; read -r -s -n1 -t "$every" key </dev/tty || true
@@ -428,7 +398,7 @@ cmd_watch() {
       # Subshells: an empty message or a failed send must not end the watch.
       s) (cmd_send queue "$thread") || true ;;
       e) (cmd_send steer "$thread") || true ;;
-      x) t3 thread stop "$thread" || true; sleep 1 ;;
+      x) zerobit thread stop "$thread" || true; sleep 1 ;;
     esac
   done
 }
@@ -436,16 +406,16 @@ cmd_watch() {
 cmd_window() {
   [ -n "${TMUX:-}" ] || die "not inside tmux"
   local thread; thread="$(target_thread "${1:-}")"
-  tmux new-window -c "$PWD" -n "$TARGET:${thread:0:8}" "$(printf '%q ' "$SELF" --target "$TARGET" watch "$thread")"
+  tmux new-window -c "$PWD" -n "zb:${thread:0:8}" "$(printf '%q ' "$SELF" watch "$thread")"
 }
 
 cmd_show() {
   local thread; thread="$(target_thread "${1:-}")"
-  t3 thread show --messages "${T3M_MESSAGES:-10}" "$thread" | "${PAGER:-less}" -R
+  zerobit thread show --messages "${ZBM_MESSAGES:-10}" "$thread" | "${PAGER:-less}" -R
 }
 
 thread_link() {
-  t3 thread show --messages 0 --json "$1" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["thread"]["link"])'
+  zerobit thread show --messages 0 --json "$1" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["thread"]["link"])'
 }
 
 cmd_web() {
@@ -466,7 +436,7 @@ cmd_add() {
     esac
   done
   path="$(cd -- "$path" && pwd -P)" || die "no such directory: $path"
-  t3 project add "${extra[@]+"${extra[@]}"}" "$path"
+  zerobit project add "${extra[@]+"${extra[@]}"}" "$path"
 }
 
 cmd_rename() {
@@ -474,23 +444,23 @@ cmd_rename() {
   if [ $# -gt 0 ]; then project="$(resolve_project "$1")"; shift; else project="$(pick_project)"; fi
   if [ $# -gt 0 ]; then title="$*"; else read -r -e -p "New title [$(project_field "$project" 2)]: " title </dev/tty; fi
   [ -n "$title" ] || die "empty title"
-  t3 project rename "$project" "$title"
+  zerobit project rename "$project" "$title"
 }
 
 cmd_rm() {
   local project; if [ $# -gt 0 ]; then project="$(resolve_project "$1")"; else project="$(pick_project)"; fi
   local name; name="$(project_field "$project" 2) ($(project_field "$project" 3))"
-  confirm "Remove $NAME project $name? Files on disk are not touched." || die "cancelled"
-  if ! t3 project remove "$project"; then
+  confirm "Remove zb project $name? Files on disk are not touched." || die "cancelled"
+  if ! zerobit project remove "$project"; then
     confirm "It still has threads. Delete the project AND all its threads?" || die "cancelled"
-    t3 project remove --force "$project"
+    zerobit project remove --force "$project"
   fi
 }
 
 cmd_open() {
   local project; if [ $# -gt 0 ]; then project="$(resolve_project "$1")"; else project="$(pick_project)"; fi
   local root; root="$(project_field "$project" 3)"
-  t3 app "${root:-$project}"
+  zerobit app "${root:-$project}"
 }
 
 # --- worktrees ----------------------------------------------------------------
@@ -531,24 +501,24 @@ pick_worktree() {
   fi
   need fzf
   line="$(printf '%s\n' "$lines" | fzf "${FZF_OPTS[@]}" --delimiter=$'\t' --tabstop=40 \
-    --prompt='worktree> ' --header='enter: select · preview: T3 threads for this worktree' \
+    --prompt='worktree> ' --header='enter: select · preview: zb threads for this worktree' \
     --preview "$(printf '%q' "$SELF") _preview-worktree {2}" --preview-window=right,55%)" \
     || die "no worktree selected"
   cut -f2 <<<"$line"
 }
 
-ensure_project() {  # $1 = worktree path; adds it as a T3 project unless it is one
+ensure_project() {
   local path="$1" title branch common
   if [ -n "$(project_at "$path" exact)" ]; then
-    info "already a T3 project: $path"
+    info "already a zb project: $path"
     return
   fi
   branch="$(git -C "$path" branch --show-current 2>/dev/null || true)"
   common="$(git -C "$path" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || printf '%s/.git' "$path")"
   title="$(basename "$(dirname "$common")" | sed 's/^\.//')"
   [ -n "$branch" ] && title="$title ($branch)"
-  info "adding T3 project: $title -> $path"
-  t3 project add --title "$title" "$path" >&2 || info "t3 project add failed; continuing with $path"
+  info "adding zb project: $title -> $path"
+  zerobit project add --title "$title" "$path" >&2 || info "zerobit project add failed; continuing with $path"
 }
 
 cmd_worktree() {
@@ -565,7 +535,7 @@ cmd_worktree() {
   case "$action" in
     new)
       need wt
-      [ ${#words[@]} -eq 1 ] || die "usage: t3m worktree new BRANCH [--base REF] [--repo DIR]"
+      [ ${#words[@]} -eq 1 ] || die "usage: zbm worktree new BRANCH [--base REF] [--repo DIR]"
       repo="${repo:-$PWD}"
       git -C "$repo" rev-parse --git-dir >/dev/null 2>&1 || die "not a git repo: $repo"
       local -a wt_args=(switch --create "${words[0]}" --no-cd)
@@ -583,7 +553,7 @@ cmd_worktree() {
   esac
   ensure_project "$path"
   case "$action" in
-    open|new) t3 app "$path" ;;
+    open|new) zerobit app "$path" ;;
     thread) cmd_new "$path" ${words[@]+"${words[@]}"} ;;
   esac
 }
@@ -648,8 +618,8 @@ cmd_menu() {
     $'add\tAdd current directory as a project' $'open\tOpen a project in the desktop app'
     $'web\tOpen a thread in the browser' $'pair\tPair a phone (QR code)'
     $'status\tService and remote access status' $'restart\tRestart background service'
-    $'doctor\tCheck and repair T3 data' $'update\tUpdate t3')
-  action="$(menu "$TARGET" "${items[@]}")" || return 0
+    $'doctor\tCheck and repair Zerobit data' $'update\tUpdate zerobit')
+  action="$(menu "zb" "${items[@]}")" || return 0
   case "$action" in
     start) cmd_start ;;
     send) cmd_send queue ;;
@@ -664,11 +634,11 @@ cmd_menu() {
     add) cmd_add . ;;
     open) cmd_open ;;
     web) cmd_web ;;
-    pair) t3 pair; pause ;;
-    status) t3 status; pause ;;
-    restart) t3 service restart; pause ;;
-    doctor) t3 doctor; pause ;;
-    update) t3 update; pause ;;
+    pair) zerobit pair; pause ;;
+    status) zerobit status; pause ;;
+    restart) zerobit service restart; pause ;;
+    doctor) zerobit doctor; pause ;;
+    update) zerobit update; pause ;;
   esac
 }
 
@@ -687,7 +657,7 @@ internal() {
       data_threads "$2" | head -15 | awk -F'\t' '{ printf "  %s  %s\n", $4, $3 }' ;;
     _preview-worktree)
       id="$(project_at "$2" exact)"
-      if [ -n "$id" ]; then internal _preview-project "$id"; else echo "(not a T3 project yet)"; fi ;;
+      if [ -n "$id" ]; then internal _preview-project "$id"; else echo "(not a zb project yet)"; fi ;;
   esac
 }
 
@@ -697,7 +667,7 @@ main() {
     _*) internal "$cmd" "$@"; return ;;
     -h|--help|help) usage; return ;;
   esac
-  need "${T3[0]}"
+  need "${ZB[0]}"
   case "$cmd" in
     ""|menu)      cmd_menu ;;
     projects|p)   cmd_projects ;;
@@ -716,7 +686,7 @@ main() {
     rm)           cmd_rm "$@" ;;
     open)         cmd_open "$@" ;;
     worktree|wt)  need git; cmd_worktree "$@" ;;
-    *)            exec "${T3[@]}" "$cmd" "$@" ;;
+    *)            exec "${ZB[@]}" "$cmd" "$@" ;;
   esac
 }
 
