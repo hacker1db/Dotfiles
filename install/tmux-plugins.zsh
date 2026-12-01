@@ -33,7 +33,6 @@ typeset -A pins=(
     tmux-plugins/tmux-resurrect cff343cf9e81983d3da0c8562b01616f12e8d548
     tmux-plugins/tmux-continuum 0698e8f4b17d6454c71bf5212895ec055c578da0
     wfxr/tmux-fzf-url 7c4838e95fde660b7f2aaf514323ac8498e0d4f4
-    joshmedeski/tmux-nerd-font-window-name c4a8baf3dc35707aa568eb2a69e270fc16728b71
 )
 mkdir -p "$plugins_dir"
 typeset repo dest
