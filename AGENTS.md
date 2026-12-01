@@ -89,7 +89,7 @@ Install and link steps break most often when they rely on the author's own shell
 - [ ] `zsh -n` passes on every changed script.
 - [ ] A rehearsal in a throwaway home succeeds, and a second run changes nothing.
 - [ ] The step works in a non-interactive shell, without interactive Zsh settings or a PATH from your terminal.
-- [ ] Existing paths that are not links are backed up or skipped, never overwritten.
+- [ ] Existing paths that are not links are replaced only when identical to the source, otherwise left in place with a warning; never backed up or overwritten.
 - [ ] README describes any changed installed file or behavior.
 - [ ] `install/agent-profiles.zsh --check` covers any changed profile link.
 

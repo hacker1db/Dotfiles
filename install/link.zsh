@@ -6,13 +6,9 @@ LINK_FAILURE=0
 ZEROBIT_HOME_DIR="$(zerobit_home)"
 
 title "Creating symlinks"
-typeset file config entry destination backup
+typeset file config entry destination
 for file in "$DOTFILES"/*.symlink(N) "$DOTFILES"/*/*.symlink(N) "$DOTFILES"/*/*/*.symlink(N); do
     destination="$HOME/.${${file:t}%.symlink}"
-    if [[ "${destination:t}" == .zsh(rc|env) && -e "$destination" && ! -L "$destination" ]]; then
-        backup="$(backup_path "$destination")"
-        mv "$destination" "$backup" && print "Moved $destination to $backup; put machine-specific settings in ~/.localrc"
-    fi
     link_file "$file" "$destination"
 done
 
@@ -44,21 +40,7 @@ for destination in "${instruction_destinations[@]}"; do
         continue
     fi
     mkdir -p "${destination:h}"
-    if [[ -e "$destination" || -L "$destination" ]]; then
-        backup="$(backup_path "$destination")"
-        if ! mv "$destination" "$backup"; then
-            error "Could not back up $destination"
-            LINK_FAILURE=1
-            continue
-        fi
-        print "Preserved existing instruction file: $backup"
-    fi
-    if ln -s "$instructions" "$destination"; then
-        print "Linked $destination -> $instructions"
-    else
-        error "Could not link $destination"
-        LINK_FAILURE=1
-    fi
+    link_file "$instructions" "$destination"
 done
 
 title "Merging Antigravity settings"
@@ -123,13 +105,7 @@ for hook_src destination in "${(@kv)agent_hooks}"; do
         continue
     fi
     mkdir -p "${destination:h}"
-    if [[ -e "$destination" && ! -L "$destination" ]]; then
-        backup="$(backup_path "$destination")"
-        mv "$destination" "$backup"
-        print "Preserved existing hook file: $backup"
-    fi
-    ln -sfn "$hook_src" "$destination"
-    print "Linked $destination -> $hook_src"
+    link_file "$hook_src" "$destination"
 done
 
 title "Linking Git templates"
@@ -340,24 +316,14 @@ in_dotfiles_checkout() {
 }
 
 title "Releasing stock T3 Code from dotfiles"
-typeset t3_userdata="$HOME/.t3/userdata" t3_backup t3_link t3_target t3_rel t3_dropin t3_found
+typeset t3_userdata="$HOME/.t3/userdata" t3_link t3_target t3_dropin t3_found
 typeset -i t3_released=0
-t3_backup="$t3_userdata/.dotfiles-backup-$(date +%Y%m%d)"
 for t3_link in "$t3_userdata"/{client-settings,keybindings}.json(N@) "$t3_userdata"/providers/antigravity/*/GEMINI.md(N@); do
     t3_target="$(readlink "$t3_link")"
     [[ "$t3_target" == */config/t3code/* || "$t3_target" == */global/AGENTS.md ]] || continue
     in_dotfiles_checkout "$t3_target" || continue
-    t3_rel="${t3_link#$t3_userdata/}"
-    mkdir -p "$t3_backup/${t3_rel:h}"
-    if [[ -f "$t3_link" ]]; then
-        cp -L "$t3_link" "$t3_backup/$t3_rel"
-    elif [[ -f "$DOTFILES/config/zerobit/${t3_link:t}" ]]; then
-        cp "$DOTFILES/config/zerobit/${t3_link:t}" "$t3_backup/$t3_rel"
-    else
-        cp -P "$t3_link" "$t3_backup/$t3_rel"
-    fi
     if rm "$t3_link"; then
-        print "Removed $t3_link (-> $t3_target); backup: $t3_backup/$t3_rel"
+        print "Removed $t3_link (-> $t3_target)"
         t3_released+=1
     else
         error "Could not remove $t3_link"
@@ -366,10 +332,9 @@ for t3_link in "$t3_userdata"/{client-settings,keybindings}.json(N@) "$t3_userda
 done
 t3_dropin="$HOME/.config/systemd/user/t3code.service.d/claude-path.conf"
 if [[ -f "$t3_dropin" && ! -L "$t3_dropin" && "$(<"$t3_dropin")" == "[Service]"$'\n''Environment="PATH='"$HOME"'/.local/bin:'*'/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin"' ]]; then
-    mkdir -p "$t3_backup/systemd"
-    if cp "$t3_dropin" "$t3_backup/systemd/claude-path.conf" && rm "$t3_dropin"; then
+    if rm "$t3_dropin"; then
         rmdir "${t3_dropin:h}" 2>/dev/null
-        print "Removed $t3_dropin; backup: $t3_backup/systemd/claude-path.conf"
+        print "Removed $t3_dropin"
         t3_released+=1
         if command -v systemctl >/dev/null 2>&1 && ! systemctl --user daemon-reload; then
             warning "systemctl --user daemon-reload failed; t3code.service keeps the old PATH until the next reload."
@@ -400,18 +365,25 @@ for t3_link in "$t3_userdata"/themes/{dark-night,eldritch-tmux-nvim}.json(N) "$t
     info "Left unchanged: $t3_link (published or merged by dotfiles earlier)"
 done
 
+title "Configuring agent profiles"
+PROFILES_INCOMPLETE=0
+profiles_rc=0
+zsh "$DOTFILES/install/agent-profiles.zsh" || profiles_rc=$?
+if [[ "$profiles_rc" -eq 2 ]]; then
+    warning "Agent profile setup is incomplete; see the diagnostics above."
+    PROFILES_INCOMPLETE=1
+elif [[ "$profiles_rc" -ne 0 ]]; then
+    error "Agent profile setup failed."
+    LINK_FAILURE=1
+fi
+
 if [[ -d "$ZEROBIT_HOME_DIR" ]]; then
     title "Configuring Zerobit Code"
     typeset zb_userdata="$ZEROBIT_HOME_DIR/userdata" zb_unit="$HOME/.config/systemd/user/zerobitd.service" zb_dropin zb_dropin_content
     typeset -i zb_rc=0
     mkdir -p "$zb_userdata"
     for file in client-settings.json keybindings.json; do
-        destination="$zb_userdata/$file"
-        if [[ -e "$destination" && ! -L "$destination" ]]; then
-            backup="$(backup_path "$destination")"
-            mv "$destination" "$backup" && print "Backup: $backup"
-        fi
-        link_file "$DOTFILES/config/zerobit/$file" "$destination"
+        link_file "$DOTFILES/config/zerobit/$file" "$zb_userdata/$file"
     done
     if command -v zerobit >/dev/null 2>&1; then
         if ! zerobit theme set "$DOTFILES/config/zerobit/themes/dark-night.json" --base-dir "$ZEROBIT_HOME_DIR"; then
@@ -442,18 +414,6 @@ Environment=\"PATH=$HOME/.local/bin:$DOTFILES/bin:/usr/local/sbin:/usr/local/bin
             fi
         fi
     fi
-fi
-
-title "Configuring agent profiles"
-PROFILES_INCOMPLETE=0
-profiles_rc=0
-zsh "$DOTFILES/install/agent-profiles.zsh" || profiles_rc=$?
-if [[ "$profiles_rc" -eq 2 ]]; then
-    warning "Agent profile setup is incomplete; see the diagnostics above."
-    PROFILES_INCOMPLETE=1
-elif [[ "$profiles_rc" -ne 0 ]]; then
-    error "Agent profile setup failed."
-    LINK_FAILURE=1
 fi
 
 [[ "$LINK_FAILURE" -eq 0 ]] || { error "Dotfiles linking needs attention; see the diagnostics above."; exit 1 }

@@ -8,7 +8,7 @@ The JSON files in `config/zerobit/` are the current configuration format. Lua co
 
 ## Linked files
 
-`config/zerobit/client-settings.json` and `config/zerobit/keybindings.json` are symlinked into Zerobit's `userdata/` by `install/link.zsh`. Changes made in Zerobit land directly in the checkout; review them with `git diff -- config/zerobit` before committing. An existing regular file is moved to a timestamped `.backup.*` copy before the link is created. Zerobit may also write local state such as onboarding timestamps or favorites into `client-settings.json`. `bin/dotfiles-use` retargets these links when you switch checkouts.
+`config/zerobit/client-settings.json` and `config/zerobit/keybindings.json` are symlinked into Zerobit's `userdata/` by `install/link.zsh`. Changes made in Zerobit land directly in the checkout; review them with `git diff -- config/zerobit` before committing. An existing regular file is replaced by the link only when its content matches; otherwise it is left in place with a warning, and no backup is made. Zerobit may also write local state such as onboarding timestamps or favorites into `client-settings.json`. `bin/dotfiles-use` retargets these links when you switch checkouts.
 
 `settings.json` is not linked. It holds provider credentials, binary paths, worktree directories, and per-machine provider entries. Do not commit it or the `userdata/secrets/` directory.
 
@@ -46,7 +46,7 @@ When Zerobit runs as the systemd user service `zerobitd.service`, it resolves pr
 | `codex` | `~/.codex/config.toml` |
 | `dotfiles-codex-home-foundry` | `~/.codex-foundry/config.toml` |
 
-Claude entries come from the definitions under `claude/profiles/`. Zerobit runs the native `~/.local/bin/claude` with each profile's `homePath`, which it maps to `CLAUDE_CONFIG_DIR`. Codex entries use the discovered executable, explicit `homePath`, `setupMode: existing`, and no shadow home, so they reuse the local CLI configuration and authentication.
+Claude entries come from the definitions under `claude/profiles/`. Each Claude instance runs the profile's launcher (`claude-<profile>` from this checkout's `bin/`) with `homePath` `~/.claude-<profile>`, matching what `install/agent-profiles.zsh` checks, so the two steps agree and `settings.json` is written only when something changed. Codex entries use the discovered executable, explicit `homePath`, `setupMode: existing`, and no shadow home, so they reuse the local CLI configuration and authentication. A Codex home with a profile under `codex/profiles/` and a `bin/codex-<name>` launcher (Foundry) uses that launcher and `~/.codex-<name>`.
 
 `config/zerobit/profiles.json` declares additional Codex homes, including the Foundry placeholder. Paths beginning with `~/` expand at installation time, so no machine username is committed. Existing `~/.codex-*` and `~/.codex_*` homes with `config.toml` are also discovered. Duplicate normalized names fail before any write.
 
@@ -65,8 +65,8 @@ Setup merges the managed driver, label, enabled state, binary/home paths and lau
 
 Earlier versions of these dotfiles also customized stock T3 Code. Each link run now undoes that, once:
 
-- Links in `~/.t3/userdata` (`client-settings.json`, `keybindings.json`, and `providers/antigravity/*/GEMINI.md`) that point into a dotfiles checkout are copied to `~/.t3/userdata/.dotfiles-backup-<date>/` and removed, so T3 falls back to its own defaults on its next start.
-- The dotfiles-generated `~/.config/systemd/user/t3code.service.d/claude-path.conf` drop-in is backed up there and removed (Linux), and the stale `~/.config/t3code` link is removed.
+- Links in `~/.t3/userdata` (`client-settings.json`, `keybindings.json`, and `providers/antigravity/*/GEMINI.md`) that point into a dotfiles checkout are removed, so T3 falls back to its own defaults on its next start. Their content stays in Git, so no backup is made.
+- The dotfiles-generated `~/.config/systemd/user/t3code.service.d/claude-path.conf` drop-in is removed (Linux), and the stale `~/.config/t3code` link is removed.
 - Real files are never changed. The step only reports what dotfiles wrote into them earlier: the `providerInstances` entries and `defaultTheme` in `~/.t3/userdata/settings.json`, the published `themes/*.json`, and merged Antigravity `settings.json` files. Reset those in T3 Code if you do not want them.
 
 A second run finds nothing to remove and changes nothing.
