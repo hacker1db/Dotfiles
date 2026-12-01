@@ -2,6 +2,12 @@
 
 T3 reads `~/.t3/userdata/client-settings.json`, `~/.t3/userdata/settings.json`, and `~/.t3/userdata/keybindings.json`.
 
+## Zerobit Code
+
+Zerobit Code is a fork that installs side by side with stock T3. Its data directory is `$ZEROBIT_HOME`, else `~/Library/Application Support/Zerobit Code` on macOS and `${XDG_DATA_HOME:-~/.local/share}/zerobit-code` on Linux. Its `userdata/` has the same layout as `~/.t3/userdata`. Zerobit reads `ZEROBIT_*` variables and ignores `T3CODE_*`.
+
+When that directory exists, `install/link.zsh` repeats every step on this page for it, in addition to the stock steps: it links the two UI files, runs `zerobit theme set … --base-dir <data dir>` when `zerobit` is on `PATH`, runs `bin/t3-config providers --userdata <data dir>/userdata`, links and merges the Antigravity provider files, and maintains the `zerobitd.service` PATH drop-in on Linux when that unit file exists. Without the directory it skips Zerobit silently. `install/agent-profiles.zsh` checks and repairs the Claude and Codex instances in both `settings.json` files, and `bin/dotfiles-use` retargets both sets of links. Run `bin/t3-config providers --zerobit` to reconcile only Zerobit.
+
 ## Linked files
 
 `config/t3code/client-settings.json` and `config/t3code/keybindings.json` are symlinked into `~/.t3/userdata/` by `install/link.zsh`. Changes made in T3 land directly in the checkout; review them with `git diff -- config/t3code` before committing. An existing regular file is moved to a timestamped `.backup.*` copy before the link is created. T3 may also write local state such as onboarding timestamps or favorites into `client-settings.json`.
