@@ -145,8 +145,6 @@ parse_params() {
   git check-ref-format --branch "$default_branch" > /dev/null 2>&1 || die "Invalid branch name: $default_branch"
 
   if [[ $github_create -eq 1 ]]; then
-    # Org shortcuts and their default teams come from the private ~/.localrc, so no org names
-    # live in this public repo:  export GIT_BARE_CLONE_ORGS="short=Org-Name[:team],other=Org-Two"
     local entry short target team
     local -a org_aliases=()
     IFS=',' read -ra org_aliases <<< "${GIT_BARE_CLONE_ORGS:-}"
@@ -206,7 +204,6 @@ do_clone() {
   git --git-dir="$location" config remote.origin.fetch "+refs/heads/*:refs/remotes/origin/*"
   git --git-dir="$location" fetch origin
 
-  # Detect default branch from remote HEAD
   local branch
   branch=$(git --git-dir="$location" symbolic-ref --short HEAD 2>/dev/null || echo "$default_branch")
 
@@ -260,7 +257,6 @@ do_init() {
     git --git-dir="$location" config remote.origin.fetch "+refs/heads/*:refs/remotes/origin/*"
   fi
 
-  # Remove empty worktree dir if it already exists so git worktree add creates it fresh
   if [[ $in_place -eq 1 && -d "$default_branch" && -z "$(ls -A "$default_branch")" ]]; then
     msg "${YELLOW}Removing empty $default_branch/ to allow clean worktree setup...${NOFORMAT}"
     rmdir "$default_branch"
@@ -269,7 +265,6 @@ do_init() {
   msg "${YELLOW}Creating worktree for '$default_branch'...${NOFORMAT}"
   GIT_DIR="$location" git worktree add "$default_branch" "$default_branch"
 
-  # When initializing in-place, move pre-existing files into the worktree
   if [[ $in_place -eq 1 ]]; then
     local bare_root=''
     if [[ "$location" != /* ]]; then
@@ -297,9 +292,6 @@ do_init() {
     local repo_name repo_url
     repo_name=$(basename "$PWD")
     msg "${YELLOW}Creating GitHub remote repo for '$repo_name' in org '$github_org'...${NOFORMAT}"
-    # Create the empty remote only. We wire up 'origin' and push ourselves below,
-    # because 'gh repo create --source' does not reliably configure the remote in a
-    # bare-repo/worktree layout (the worktree's .git is a gitdir pointer, not a dir).
     local -a create_args=(--internal)
     [[ -n "$github_team" ]] && create_args+=(--team "$github_team")
     gh repo create "$github_org/$repo_name" "${create_args[@]}"
@@ -362,10 +354,8 @@ do_fix() {
   [[ -d "$target" ]] || die "Directory not found: $target"
   pushd "$target" > /dev/null
 
-  # Find bare repo — try configured location, then .git dir contents, then a bare repo at root
   local bare_loc="$location"
   if [[ ! -d "$bare_loc" ]]; then
-    # Maybe it's a regular clone with a .git directory — check if .git is a bare repo
     if [[ -d ".git" && -f ".git/config" ]] && grep -q "bare = true" ".git/config" 2>/dev/null; then
       msg "${YELLOW}Found bare repo inside .git/ — moving to $bare_loc...${NOFORMAT}"
       mv .git "$bare_loc"
@@ -374,7 +364,6 @@ do_fix() {
     fi
   fi
 
-  # Write .git pointer if missing or wrong
   local current_ptr="" expected_ptr
   expected_ptr=$(gitdir_pointer)
   [[ -f ".git" ]] && current_ptr=$(cat .git)
@@ -386,7 +375,6 @@ do_fix() {
     msg "${GREEN}  .git pointer already correct, skipping.${NOFORMAT}"
   fi
 
-  # Fix fetch refspec if missing
   local fetch_cfg
   fetch_cfg=$(git --git-dir="$bare_loc" config --get remote.origin.fetch 2>/dev/null || true)
   if [[ "$fetch_cfg" != "+refs/heads/*:refs/remotes/origin/*" ]]; then
@@ -397,7 +385,6 @@ do_fix() {
     msg "${GREEN}  fetch refspec already correct, skipping.${NOFORMAT}"
   fi
 
-  # Fetch to populate remote tracking refs
   msg "${YELLOW}Fetching from origin...${NOFORMAT}"
   git --git-dir="$bare_loc" fetch origin
 

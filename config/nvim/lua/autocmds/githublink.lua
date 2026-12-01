@@ -12,7 +12,7 @@ local function get_github_link()
         print("Buffer is outside the git root")
         return
     end
-    local filepath = abspath:sub(#git_root + 2) -- relative path to git root
+    local filepath = abspath:sub(#git_root + 2)
     local remote_url = vim.fn.systemlist({ "git", "-C", git_root, "config", "--get", "remote.origin.url" })[1]
 
     if not remote_url or remote_url == "" then
@@ -20,17 +20,15 @@ local function get_github_link()
         return
     end
 
-    -- Convert SSH or HTTPS remote URL to GitHub web URL
     local github_url = remote_url
         :gsub("^git@github.com:", "https://github.com/")
         :gsub("%.git$", "")
         :gsub("^https://github.com/", "https://github.com/")
 
-    -- Get current branch
     local branch = vim.fn.systemlist({ "git", "-C", git_root, "rev-parse", "--abbrev-ref", "HEAD" })[1]
 
     local url = string.format("%s/blob/%s/%s#L%s", github_url, branch, filepath, line)
-    vim.fn.setreg("+", url) -- copy to clipboard
+    vim.fn.setreg("+", url)
     print("Copied GitHub URL to clipboard:\n" .. url)
 end
 

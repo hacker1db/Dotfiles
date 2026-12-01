@@ -64,7 +64,6 @@ case "${1:-sync}" in
         apply_browser "${1:?browser name}"
         ;;
     sync)
-        # defaultbrowser is macOS-only; on Linux the desktop's own settings choose the browser.
         if [[ "$OSTYPE" != darwin* ]]; then
             print "Skipping default browser: not running on macOS"
             exit 0

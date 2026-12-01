@@ -1,19 +1,4 @@
 #!/usr/bin/env bash
-# Agents pill + attention chip, rendered together in one batched call.
-#
-# WAITING comes from fleet's hook-written status files
-# (~/.cache/{claude,codex,pi}-status/<pane>.status) FUSED with the tail of
-# each sibling <pane>.events.jsonl, mirroring fleet's own state engine
-# (fleet src/state/events.ts deriveStatusFromEvents): an AskUserQuestion
-# turn never reaches .status (it still says "working"), and a Stop often
-# lands in events before the debounced .status write. TOTAL still comes
-# from pane process names (codex/pi don't write status files yet).
-# Push updates: fleet_state_change (fswatch via bin/sketchybar-fleet-watch);
-# update_freq=60 on the item is only a reconcile backstop.
-#
-# Phosphor visual language: calm = dim green robot (healthy, unlit edge);
-# an alert lights its border in the tier hue rather than shouting.
-# Tiers mirror fleet: permit > question > done.
 
 source "$CONFIG_DIR/colors.sh"
 
@@ -21,12 +6,6 @@ STATE_DIR="$HOME/.cache/sketchybar"
 mkdir -p "$STATE_DIR"
 
 PANES=$(tmux list-panes -a -F '#{pane_id}' 2>/dev/null)
-# pane_current_command catches claude (shows its version as the command
-# name, e.g. 2.1.220) and codex. pi runs as a #!/usr/bin/env node script,
-# so tmux reports its pane_current_command as 'node' — detect those by
-# checking the pane's child processes for a comm of pi/claude/codex.
-# Defined as a function because bash 3.2 (macOS /bin/bash) cannot parse a
-# `case` statement directly inside $(...).
 count_agents() {
   tmux list-panes -a -F '#{pane_pid} #{pane_current_command}' 2>/dev/null |
     while read -r pane_pid cmd; do
@@ -43,12 +22,6 @@ if [ "${TOTAL:-0}" -eq 0 ]; then
   exit 0
 fi
 
-# Waiting rows as "state|pane|session|tool", priority-sorted, orphans dropped.
-# Event-derived state wins over the .status snapshot; a permission_prompt is
-# traced back to the PreToolUse that opened it — AskUserQuestion means the
-# prompt is a question for you, not a tool approval, and a Stop/SubagentStop
-# in between means the prompt belongs to a later, unrelated request.
-# Acknowledged maps to idle (never falls back to a stale .status "done").
 ROWS=$(
   for sf in "$HOME"/.cache/{claude,codex,pi}-status/*.status; do
     [ -e "$sf" ] || continue
@@ -92,7 +65,6 @@ ROWS=$(
 WAITING=0
 [ -n "$ROWS" ] && WAITING=$(wc -l <<<"$ROWS" | tr -d ' ')
 
-# Tier rank for escalation detection (0 none, 1 done, 2 question, 3 permit)
 RANK=0
 case "$(head -1 <<<"$ROWS" | cut -d'|' -f1)" in
 permit) RANK=3 ;; question) RANK=2 ;; done) RANK=1 ;;
@@ -100,7 +72,6 @@ esac
 PREV_RANK=$(cat "$STATE_DIR/agents-rank" 2>/dev/null || echo 0)
 echo "$RANK" >"$STATE_DIR/agents-rank"
 
-# Easter egg: the moment the last waiting agent is handled
 PREV=$(cat "$STATE_DIR/agents-waiting" 2>/dev/null || echo 0)
 echo "$WAITING" >"$STATE_DIR/agents-waiting"
 if [ "$WAITING" -eq 0 ] && [ "${PREV:-0}" -gt 0 ]; then
@@ -110,20 +81,17 @@ if [ "$WAITING" -eq 0 ] && [ "${PREV:-0}" -gt 0 ]; then
   sleep 2
 fi
 
-ROBOT=$(printf '\xf3\xb0\x9a\xa9') # nf-md-robot U+F06A9
+ROBOT=$(printf '\xf3\xb0\x9a\xa9')
 
 if [ "$WAITING" -gt 0 ]; then
   TOP=$(head -1 <<<"$ROWS")
   IFS='|' read -r STATE PANE SESSION TOOL <<<"$TOP"
-  # Fleet's vocabulary: waiting / asking / ready
   case "$STATE" in
   permit) GLYPH="⚠" VERB="waiting" COLOR="$YELLOW" EDGE="$YELLOW_BORDER" FILL="$YELLOW_FILL" ;;
   question) GLYPH="?" VERB="asking" COLOR="$MAGENTA" EDGE="$MAGENTA_BORDER" FILL="$MAGENTA_FILL" ;;
   *) GLYPH="●" VERB="ready" COLOR="$GREEN" EDGE="$GREEN_BORDER" FILL="$GREEN_FILL" ;;
   esac
 
-  # Task title from the pane title (leading ✳/spinner glyph = Claude's
-  # state prefix), falling back to fleet's tool field.
   TASK=$(tmux display-message -p -t "$PANE" '#{pane_title}' 2>/dev/null |
     sed -E 's/^[^A-Za-z0-9]+ *//')
   [ -z "$TASK" ] && TASK="$TOOL"
@@ -137,12 +105,10 @@ if [ "$WAITING" -gt 0 ]; then
     background.color="$FILL" background.border_color="$EDGE" \
     click_script="fleet switch $PANE"
 
-  # Escalation bounce: only when the top tier got MORE urgent
   if [ "$RANK" -gt "${PREV_RANK:-0}" ]; then
     sketchybar --animate tanh 15 --set "$NAME" y_offset=4 y_offset=0
   fi
 else
-  # Calm: dim green robot = fleet healthy; unlit edge, muted count.
   COLOR="$CALM_GREEN"
   COUNT_COLOR="$GREY"
   sketchybar --animate tanh 15 \

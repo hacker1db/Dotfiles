@@ -1,5 +1,4 @@
 #compdef t3m
-# Completion for t3m (bin/t3m): subcommands, live project/thread ids, models.
 
 __t3m_projects() {
   local -a items; local id title root
@@ -98,7 +97,6 @@ _t3m() {
     add)
       _arguments '--title[project title]:title:' '2:directory:_path_files -/' ;;
     *)
-      # Pass-through commands: reuse t3's own completion if it is loaded.
       if (( $+functions[_t3] )); then
         words[1]=t3; _t3
       fi ;;

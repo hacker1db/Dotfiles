@@ -1,6 +1,6 @@
 return {
 
-    { -- Linting
+    {
         "mfussenegger/nvim-lint",
         event = { "BufReadPre", "BufNewFile" },
         config = function()
@@ -21,7 +21,6 @@ return {
                 javascript = { "eslint" },
                 json = { "jsonlint" },
                 go = {},
-                -- svelte: diagnostics come from the svelte language server (no nvim-lint adapter)
                 terraform = { "tflint" },
                 dockerfile = { "hadolint" },
                 codespell = { "codespell" },

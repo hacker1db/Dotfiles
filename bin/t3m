@@ -1,47 +1,5 @@
 #!/usr/bin/env bash
-# t3m - fzf menus, tmux popups, and shortcuts for the T3 Code CLI (`t3`) or the
-# Zerobit Code CLI (`zerobit`).
-#
-# Usage: t3m [--target t3|zerobit] COMMAND ...
-#   t3m                              Main menu (pick an action)
-#   t3m projects|p                   Pick a project, then act on it
-#   t3m threads|ls|t [PROJECT]       Pick a thread (all projects, or one), then act on it
-#   t3m new|n [PROJECT] [MSG...]     Start a thread; prompts for anything missing
-#        [--model SLUG] [--provider ID] [--worktree REF] [--branch NAME] [--title T] [--wait] [--pick-model]
-#   t3m start [DIR]                  Start a thread in DIR's project (default: here), then offer to watch it
-#   t3m send|s [THREAD] [MSG...]     Send a message, queued after a running turn [--wait]
-#   t3m steer [THREAD] [MSG...]      Steer the running turn
-#   t3m stop [THREAD]                Stop the thread
-#   t3m watch [THREAD]               Follow a thread (q quit, s send, e steer, x stop, r refresh)
-#   t3m window [THREAD]              Watch a thread in a new tmux window
-#   t3m show [THREAD]                Show a thread's state and latest messages
-#   t3m web [THREAD]                 Open a thread in the browser (works with the mobile/web app)
-#   t3m add [PATH] [--title T]       Add a project (default: current directory)
-#   t3m rename [PROJECT] [TITLE]     Rename a project
-#   t3m rm [PROJECT]                 Remove a project (asks first)
-#   t3m open [PROJECT]               Open a project in the desktop app
-#   t3m worktree|wt [open|add|thread] [--repo DIR] [PATH|MSG...]
-#                                    Pick a worktree, add it as a project if needed, then open it or start a thread
-#   t3m worktree new BRANCH [--base REF] [--repo DIR]
-#                                    Create a worktree with `wt`, add it as a project, open it
-#   t3m help
-#
-# Anything else is passed straight to `t3` (e.g. `t3m pair`, `t3m status`, `t3m service restart`).
-# PROJECT is a project id, title, or a path inside a project. THREAD is a thread id.
-# Without THREAD you pick one from the current directory's project (all projects
-# outside one). The last thread used per project is listed first (marked ★) and
-# is shared with the Neovim :T3* commands. `steer`, `stop`, and `project list`
-# need a newer t3 than 0.1.9.
-#
-# Env: T3_TARGET (t3 or zerobit, default t3; --target overrides it),
-#      T3_CLI (CLI command, default "t3"; may include arguments),
-#      T3_BASE_DIR (T3 data dir, exported as T3CODE_HOME; default ~/.t3),
-#      ZEROBIT_CLI, ZEROBIT_BASE_DIR (the same for zerobit: CLI default "zerobit",
-#        data dir exported as ZEROBIT_HOME; inherited T3CODE_* are unset),
 #      T3_START_ARGS (extra `thread start` flags, e.g. "--provider claudeAgent --model claude-haiku-5-5"),
-#      T3M_MESSAGES (show, default 10), T3M_WATCH_MESSAGES (watch, default 15),
-#      T3M_INTERVAL (watch seconds, default 3), T3M_POPUP (set by the tmux bindings).
-# Requires: t3 (or T3_CLI), fzf, sqlite3, python3, jq (wt for `worktree new`).
 
 set -euo pipefail
 
@@ -69,8 +27,6 @@ for i in "${!T3[@]}"; do T3[$i]="${T3[$i]/#\~/$HOME}"; done
 t3() { command "${T3[@]}" "$@"; }
 read -r -a START_ARGS <<<"${T3_START_ARGS:-}"
 # `--base-dir` only works after the subcommand; T3CODE_HOME works everywhere,
-# including fzf preview subshells. State keys get a "<home>::" prefix so thread
-# ids from different T3 homes never mix (same as nvim lua/t3).
 KEY_PREFIX=""
 if [ -n "$BASE_VALUE" ]; then
   export "$HOME_VAR=${BASE_VALUE/#\~/$HOME}"
@@ -98,24 +54,19 @@ die() { printf 't3m: %s\n' "$*" >&2; pause; exit 1; }
 info() { printf '\033[90m%s\033[0m\n' "$*" >&2; }
 need() { command -v "$1" >/dev/null 2>&1 || die "missing dependency: $1"; }
 usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$SELF"; }
-# Keep tmux popups open long enough to read an error or result.
 pause() {
   [ -n "${T3M_POPUP:-}" ] && [ -t 0 ] && { read -r -n1 -s -p $'\033[90m[press a key]\033[0m' </dev/tty || true; echo; }
   return 0
 }
 real() { (cd -- "$1" 2>/dev/null && pwd -P) || printf '%s' "$1"; }
 
-# --- data -------------------------------------------------------------------
-
 sql() {
   [ -r "$DB" ] && command -v sqlite3 >/dev/null 2>&1 || return 1
   sqlite3 -separator $'\t' "file:$DB?mode=ro" "$1" 2>/dev/null
 }
 
-q() { printf "'%s'" "${1//\'/\'\'}"; }  # SQL string literal
+q() { printf "'%s'" "${1//\'/\'\'}"; }
 
-# id<TAB>title<TAB>workspace root, most recently updated first. Reads T3's state
-# database; falls back to `t3 project list` when the database is unreadable.
 data_projects() {
   sql "SELECT project_id, title, workspace_root FROM projection_projects
        WHERE deleted_at IS NULL AND archived_at IS NULL
@@ -125,7 +76,6 @@ data_projects() {
     jq -r '.[]? | select(.deletedAt == null) | [.id, .title, .workspaceRoot] | @tsv' 2>/dev/null || true
 }
 
-# id<TAB>project<TAB>title<TAB>updated, top-level threads only. $1 = optional project id.
 data_threads() {
   local where=""
   [ -n "${1:-}" ] && where="AND t.project_id = $(q "$1")"
@@ -141,7 +91,6 @@ data_threads() {
     jq -r '.[]? | [.threadId, "-", .title, (.status // "")] | @tsv' 2>/dev/null || true
 }
 
-# instance<TAB>model<TAB>instance name for every enabled provider instance.
 data_models() {
   [ -r "$MANIFEST" ] || [ -r "$SETTINGS" ] || return 0
   python3 -I - "$MANIFEST" "$SETTINGS" <<'PY'
@@ -194,12 +143,10 @@ for instance_id, instance in instances.items():
 PY
 }
 
-project_field() {  # $1 = id, $2 = field number (2 title, 3 root)
+project_field() {
   data_projects | awk -F'\t' -v id="$1" -v f="$2" '$1 == id && !done { print $f; done = 1 }'
 }
 
-# Id of the project whose workspace root contains directory $1 (longest root).
-# $2 = "exact" to require the root to be $1 itself.
 project_at() {
   local abs id title root r
   abs="$(real "$1")"
@@ -208,15 +155,11 @@ project_at() {
     if [ "${2:-}" = exact ]; then
       if [ "$abs" = "$r" ]; then printf '%s\t%s\n' "${#r}" "$id"; fi
     else
-      # "(pattern)": macOS bash 3.2 cannot parse "pattern)" inside $(...).
       case "$abs/" in ("$r/"*) printf '%s\t%s\n' "${#r}" "$id" ;; esac
     fi
   done | sort -rn | head -1 | cut -f2
 }
 
-# Resolve a project id, title, or path to a project id. A directory outside every
-# project offers to add its Git root. Without any project data, the Git root is
-# used as is: thread commands accept any path inside a project.
 resolve_project() {
   local arg="$1" id root
   id="$(data_projects | awk -F'\t' -v a="$arg" '($1 == a || $2 == a) && !done { print $1; done = 1 }')"
@@ -237,20 +180,17 @@ resolve_project() {
   printf '%s\n' "$id"
 }
 
-# Key of project $1 in the shared last-thread state: the real workspace root.
 project_key() {
   local root; root="$(project_field "$1" 3)"
   printf '%s%s\n' "$KEY_PREFIX" "$(real "${root:-$1}")"
 }
-
-# --- last-thread state (shared with nvim lua/t3) ------------------------------
 
 last_thread() {
   [ -r "$STATE" ] && command -v jq >/dev/null 2>&1 || return 0
   jq -r --arg p "$1" '.[$p] // empty' "$STATE" 2>/dev/null || true
 }
 
-remember() {  # $1 thread id, $2 optional project id
+remember() {
   command -v jq >/dev/null 2>&1 || return 0
   local project="${2:-}" key cur='{}'
   [ -n "$project" ] || project="$(sql "SELECT project_id FROM orchestration_v2_projection_threads
@@ -266,8 +206,6 @@ remember() {  # $1 thread id, $2 optional project id
     && mv "$STATE.tmp" "$STATE" || rm -f "$STATE.tmp"
 }
 
-# --- pickers ----------------------------------------------------------------
-
 pick_project() {
   need fzf
   local line
@@ -278,7 +216,7 @@ pick_project() {
   cut -f1 <<<"$line"
 }
 
-pick_thread() {  # $1 = optional project id; its last thread comes first (★)
+pick_thread() {
   need fzf
   local project="${1:-}" last="" line
   [ -n "$project" ] && last="$(last_thread "$(project_key "$project")")"
@@ -293,8 +231,6 @@ pick_thread() {  # $1 = optional project id; its last thread comes first (★)
   cut -f1 <<<"$line"
 }
 
-# Thread from $1, or picked in the current directory's project (all projects
-# outside one). Remembers it as its project's last thread.
 target_thread() {
   local thread="${1:-}"
   [ -n "$thread" ] || thread="$(pick_thread "$(project_at "$PWD")")"
@@ -302,20 +238,20 @@ target_thread() {
   printf '%s\n' "$thread"
 }
 
-pick_model() {  # prints "instance<TAB>model"
+pick_model() {
   need fzf
   data_models | fzf "${FZF_OPTS[@]}" --delimiter=$'\t' --with-nth=3,2 --prompt='model> ' \
     --header='enter: select · esc: project default' | cut -f1,2 || true
 }
 
-menu() {  # $1 = prompt, rest = "key<TAB>label" lines; prints chosen key
+menu() {
   need fzf
   local prompt="$1"; shift
   printf '%s\n' "$@" | fzf "${FZF_OPTS[@]}" --height=~50% --delimiter=$'\t' --with-nth=2 \
     --prompt="$prompt> " --no-sort | cut -f1
 }
 
-read_message() {  # $1 = prompt label; empty input opens $EDITOR
+read_message() {
   local msg tmp
   read -r -e -p "${1:-Message} (empty = \$EDITOR): " msg </dev/tty || true
   if [ -z "$msg" ]; then
@@ -333,9 +269,6 @@ confirm() {
   [[ "$ans" =~ ^[Yy] ]]
 }
 
-# --- thread commands ----------------------------------------------------------
-
-# Starts a thread and sets NEW_THREAD (left empty with --wait or --json).
 cmd_new() {
   local project="" provider="" model="" worktree="" branch="" pick_m=0 passthrough=0 msg="" out
   local -a extra=() words=()
@@ -381,14 +314,14 @@ cmd_new() {
   printf 'Started %s\n' "$NEW_THREAD"
 }
 
-cmd_start() {  # $1 = directory (default: here), rest = cmd_new flags and message
+cmd_start() {
   local dir="${1:-.}"; [ $# -gt 0 ] && shift
   local project; project="$(resolve_project "$dir")"
   cmd_new "$project" "$@"
   if [ -n "$NEW_THREAD" ] && confirm "Watch it?"; then cmd_watch "$NEW_THREAD"; fi
 }
 
-cmd_send() {  # $1 = queue|steer, then [--wait] [THREAD] [MSG...]
+cmd_send() {
   local mode="$1"; shift
   local thread="" msg; local -a extra=() words=()
   while [ $# -gt 0 ]; do
@@ -455,8 +388,6 @@ cmd_web() {
   open "$link" 2>/dev/null || xdg-open "$link"
 }
 
-# --- project commands ---------------------------------------------------------
-
 cmd_add() {
   local path="." ; local -a extra=()
   while [ $# -gt 0 ]; do
@@ -493,9 +424,6 @@ cmd_open() {
   t3 app "${root:-$project}"
 }
 
-# --- worktrees ----------------------------------------------------------------
-
-# A directory git can run in for repo $1 (bare-layout roots are not work trees).
 git_dir_for() {
   if git -C "$1" rev-parse --git-dir >/dev/null 2>&1; then printf '%s\n' "$1"
   elif [ -d "$1/.bare" ]; then printf '%s\n' "$1/.bare"
@@ -504,7 +432,6 @@ git_dir_for() {
   fi
 }
 
-# Worktrees of the repo at $1 as "branch<TAB>path", skipping the bare entry.
 list_worktrees() {
   git -C "$1" worktree list --porcelain | awk '
     /^worktree / { path = substr($0, 10); branch = ""; bare = 0; next }
@@ -516,7 +443,6 @@ list_worktrees() {
   '
 }
 
-# Worktree path from repo $1, the current repo, or a picked project's repo.
 pick_worktree() {
   local repo="${1:-}" lines line
   if [ -z "$repo" ]; then
@@ -537,7 +463,7 @@ pick_worktree() {
   cut -f2 <<<"$line"
 }
 
-ensure_project() {  # $1 = worktree path; adds it as a T3 project unless it is one
+ensure_project() {
   local path="$1" title branch common
   if [ -n "$(project_at "$path" exact)" ]; then
     info "already a T3 project: $path"
@@ -587,8 +513,6 @@ cmd_worktree() {
     thread) cmd_new "$path" ${words[@]+"${words[@]}"} ;;
   esac
 }
-
-# --- menus --------------------------------------------------------------------
 
 thread_actions() {
   local thread="$1" action
@@ -672,7 +596,6 @@ cmd_menu() {
   esac
 }
 
-# Internal helpers used by fzf previews and zsh completion.
 internal() {
   local id root
   case "$1" in

@@ -3,7 +3,7 @@ local cmd = vim.cmd
 local api = vim.api
 vim.g.mapleader = ";"
 vim.g.maplocalleader = ";"
-vim.lsp.log.set_level("off") -- set log level to off
+vim.lsp.log.set_level("off")
 
 opt.syntax = "enable"
 opt.number = true
@@ -54,7 +54,6 @@ opt.listchars = {
     extends = "❯",
     precedes = "❮",
 }
--- Folding settings (defaults — per-filetype overrides in autocmds/folds.lua)
 vim.opt.foldmethod = "expr"
 vim.opt.foldexpr = "v:lua.vim.treesitter.foldexpr()"
 vim.opt.foldlevel = 99
@@ -65,7 +64,6 @@ vim.opt.foldtext = ""
 vim.opt.fillchars:append("fold: ")
 vim.opt.foldnestmax = 4
 
--- spell disabled globally — harper-ls handles grammar/spelling for markdown
 opt.spell = false
 --
 --
@@ -77,7 +75,6 @@ cmd([[highlight NonText ctermfg=19 guifg=#333333]])
 
 vim.g.copilot_settings = { selectedCompletionModel = "gpt-4o-copilot" }
 
--- MDsveX (.svx) files → treat as markdown
 vim.filetype.add({
     extension = {
         svx = "markdown",

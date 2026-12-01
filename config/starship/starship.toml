@@ -1,10 +1,7 @@
 add_newline = false
-# A minimal left prompt
 palette = "dark-night"
-# A minimal left prompt
 format = """$directory$python$golang$rust$nodejs$fill
 $character"""
-# move the rest of the prompt to the right
 right_format = """$git_state$git_branch"""
 command_timeout = 1000
 continuation_prompt = '▷'
@@ -32,7 +29,6 @@ modified = '[ ](yellow)'
 staged = '[ ](green)'
 renamed = '[ ](bright-yellow)'
 deleted = '[󰮉 ](red)'
-## --- GIT
 [kubernetes]
 symbol = '☸ '
 disabled = false
@@ -52,7 +48,6 @@ symbol = '🐍 '
 format = '[🏎💨 $version$workspace]($style) '
 
 [palettes.eldritch]
-# Based on Eldritch theme colors from eldritch.nvim
 bg_dark = "#171928"
 bg = "#212337"
 bg_highlight = "#292e42"

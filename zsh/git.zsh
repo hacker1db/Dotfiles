@@ -2,8 +2,6 @@ function give-credit() {
     git commit --amend --author $1 <$2> -C HEAD
 }
 
-# a simple git rename file function
-# git does not track case-sensitive changes to a filename.
 function git-rename() {
     git mv $1 "${2}-"
     git mv "${2}-" $2
@@ -11,10 +9,8 @@ function git-rename() {
 
 function g() {
     if [[ $# > 0 ]]; then
-        # if there are arguments, send them to git
         git $@
     else
-        # otherwise, run git status
         git s
     fi
 }

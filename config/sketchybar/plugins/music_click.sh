@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Control the same system Now Playing session that the music chip displays.
-# Left = play/pause, right = next track, then refresh the chip.
 
 CMD=togglePlayPause
 [ "$BUTTON" = "right" ] && CMD=next

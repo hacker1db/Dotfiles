@@ -1,39 +1,25 @@
-# matches case insensitive for lowercase
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}'
 
-# pasting with tabs doesn't perform completion
 zstyle ':completion:*' insert-tab pending
 
-# default to file completion
 zstyle ':completion:*' completer _expand _complete _files _correct _approximate
 
-# disable sort when completing `git checkout`
 zstyle ':completion:*:git-checkout:*' sort false
-# set descriptions format to enable group support
-# NOTE: don't use escape sequences here, fzf-tab will ignore them
 zstyle ':completion:*:descriptions' format '[%d]'
-# set list-colors to enable filename colorizing
 zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
-# force zsh not to show completion menu, which allows fzf-tab to capture the unambiguous prefix
 zstyle ':completion:*' menu no
-# preview directory's content with eza when completing cd
 zstyle ':fzf-tab:complete:cd:*' fzf-preview 'eza -1 --color=always $realpath'
-# switch group using `<` and `>`
 zstyle ':fzf-tab:*' switch-group '<' '>'
 
 
-# sesh completion
 if command -v sesh &> /dev/null; then
     eval "$(sesh completion zsh)"
 fi
 
-# skillctl completion (the launcher reuses the last build for completion requests)
 if command -v skillctl &> /dev/null; then
     source <(skillctl completion zsh 2>/dev/null)
 fi
 
-# T3 Code completion. `t3 --completions zsh` takes ~0.4s, so cache it and
-# regenerate only when the t3 runtime changes (t3m's completion lives in zsh/functions/_t3m).
 if command -v t3 &> /dev/null; then
     _t3_cache="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/_t3_completion.zsh"
     _t3_bin="${T3CODE_HOME:-$HOME/.t3}/runtime/versions"
@@ -45,7 +31,6 @@ if command -v t3 &> /dev/null; then
     unset _t3_cache _t3_bin
 fi
 
-# Moved auto help load stuff for me
 if [[ -n $HOMEBREW_PREFIX && -r "$HOMEBREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh" ]]; then
     source "$HOMEBREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh"
     bindkey '^w' autosuggest-execute

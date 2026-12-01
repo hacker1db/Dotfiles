@@ -63,10 +63,6 @@ for destination in "${instruction_destinations[@]}"; do
 done
 
 title "Merging Antigravity settings"
-# agy rewrites settings.json (trusted workspaces, model, /config changes), so
-# merge the tracked keys into each machine-owned file instead of linking it.
-# T3 runs Antigravity with its own --gemini-dir, so its copies get the same keys.
-# Tracked permission rules are added to local ones, never replacing them.
 typeset agy_settings="$DOTFILES/antigravity/antigravity-settings.json" agy_merged
 if ! command -v jq >/dev/null 2>&1; then
     warning "jq not found; skipping Antigravity settings"

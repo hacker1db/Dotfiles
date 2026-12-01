@@ -33,7 +33,7 @@ commit_info = IO.popen(['git', 'branch', '--format=%(refname)%00%(symref)%00%(re
 }.map {|commit_info|
   [Time.at(commit_info.shift.to_i)].concat(commit_info)
 }.sort_by {|commit_info|
-  commit_info.first # unix timestamp
+  commit_info.first
 }.reverse.map {|commit_info|
   format_commit_info(*commit_info)
 }.transpose.map {|column|
