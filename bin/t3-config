@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+import sys
 from pathlib import Path
 import tempfile
 
@@ -104,6 +105,17 @@ def provider_profiles(root):
     return providers, incomplete
 
 
+def zerobit_home():
+    if os.environ.get('ZEROBIT_HOME'):
+        return Path(os.environ['ZEROBIT_HOME']).expanduser()
+    if sys.platform == 'darwin':
+        return Path.home() / 'Library/Application Support/Zerobit Code'
+    data_home = os.environ.get('XDG_DATA_HOME', '')
+    if os.path.isabs(data_home):
+        return Path(data_home) / 'zerobit-code'
+    return Path.home() / '.local/share/zerobit-code'
+
+
 def configure_providers(args):
     path = args.userdata / 'settings.json'
     if path.is_symlink():
@@ -150,11 +162,16 @@ def configure_providers(args):
 def main():
     parser = argparse.ArgumentParser(description='Reconcile T3 Code provider profiles. Quit T3 before running.')
     parser.add_argument('action', choices=('providers',))
-    parser.add_argument('--userdata', type=Path, default=Path.home() / '.t3/userdata')
+    parser.add_argument('--userdata', type=Path, help='userdata directory (default: ~/.t3/userdata)')
+    parser.add_argument('--zerobit', action='store_true',
+                        help="use Zerobit Code's userdata ($ZEROBIT_HOME or its platform data directory)")
     parser.add_argument('--dry-run', action='store_true')
     parser.add_argument('--check', action='store_true')
     parser.add_argument('--dotfiles-root', type=Path, default=Path(__file__).resolve().parents[1])
-    return configure_providers(parser.parse_args())
+    args = parser.parse_args()
+    if args.userdata is None:
+        args.userdata = (zerobit_home() if args.zerobit else Path.home() / '.t3') / 'userdata'
+    return configure_providers(args)
 
 
 if __name__ == '__main__':

@@ -9,6 +9,18 @@ Start, message, steer, stop, and read T3 Code agent threads without opening the 
 | Shell and tmux front end | `bin/t3m` |
 | tmux bindings | `config/tmux/tmux.conf` (T3 block under the fleet popup) |
 
+## Choosing the target (`T3_TARGET`)
+
+Both front ends can drive stock T3 Code (`t3`, the default) or Zerobit Code (`zerobit`). Set `T3_TARGET=zerobit`, pass `t3m --target zerobit …`, set `opts.target` in the lazy spec, or switch a running Neovim with `:T3Target zerobit` (`:T3Target` alone, or `<leader>Tg`, shows the current target). Notifications and pickers are titled with the target name.
+
+| | `t3` | `zerobit` |
+| --- | --- | --- |
+| CLI | `$T3_CLI`, else `t3` (Neovim `opts.cmd`) | `$ZEROBIT_CLI`, else `zerobit` (Neovim `opts.zerobit.cmd`) |
+| Home | `$T3_BASE_DIR`, passed as `T3CODE_HOME` (Neovim `opts.base_dir`) | `$ZEROBIT_BASE_DIR`, passed as `ZEROBIT_HOME` (Neovim `opts.zerobit.base_dir`); inherited `T3CODE_*` are dropped |
+| Last threads | `~/.local/state/t3-cli/last-threads.json` | `~/.local/state/zerobit-cli/last-threads.json` |
+
+The default stays `t3` even when `zerobit` is installed, so stock behavior does not change; set `T3_TARGET` to change it. For tmux, set `T3_TARGET` where the tmux server can see it, as described for `T3_CLI` below.
+
 ## Choosing the CLI (`T3_CLI`)
 
 Both front ends run `$T3_CLI`, or `t3` if it is unset. The value may include arguments; a leading `~` is expanded. In Neovim, `opts.cmd` in the lazy spec (a string or a list) overrides the environment variable.
@@ -58,13 +70,14 @@ The last thread used in each project is kept in `~/.local/state/t3-cli/last-thre
 | `:T3Show!` | `<leader>TO` | Pick the thread first |
 | `:T3Threads` | `<leader>Tt` | Pick a thread in this project, then show, send, steer, restart, stop, copy its id, or open it in the browser |
 | `:T3Threads!` | `<leader>TT` | Pick the project first |
+| `:T3Target [t3\|zerobit]` | `<leader>Tg` | Show the target, or switch it |
 | `:T3Providers [flags]` | `<leader>Tp` | List the project's provider instances; pick one to allow, block, inherit, or allow only that one. With flags, such as `--allow codex --deny claudeAgent`, they go straight to `t3 project providers` |
 
 `<leader>` is `;`. Without a message argument, a compose float opens. Submit with `<C-s>`, `:w`, or `<CR>` in normal mode; cancel with `q` or `<Esc>`. A visual selection is added below the cursor as a fenced block with a `path:line` header, so you type the instruction above it. When no last thread is known, the plain commands open the picker.
 
-The transcript buffer (`t3://<thread id>`, markdown) shows the status, provider, model, worktree, and the latest 20 messages. It refreshes every 3 seconds while it is visible and a turn is preparing, queued, starting, running, or waiting. Keys: `r` refresh, `a` cycle auto-refresh (while running, always, off), `s` send, `S` steer, `x` stop, `q` close. Commands run from the transcript buffer use that thread's project.
+The transcript buffer (`t3://<thread id>`, or `zerobit://<thread id>`, markdown) shows the status, provider, model, worktree, and the latest 20 messages. It refreshes every 3 seconds while it is visible and a turn is preparing, queued, starting, running, or waiting. Keys: `r` refresh, `a` cycle auto-refresh (while running, always, off), `s` send, `S` steer, `x` stop, `q` close. Commands run from the transcript buffer use that thread's project.
 
-Options (`opts` in `plugins/extra/t3.lua`): `cmd`, `base_dir`, `start_args`, `messages` (20), `refresh_ms` (3000, 0 turns it off), `open_on_start` (true), `show_split` (`"botright vsplit"` or `"float"`), `timeout` (120000 ms), `state_file`.
+Options (`opts` in `plugins/extra/t3.lua`): `target`, `cmd`, `base_dir`, `zerobit` (`cmd`, `base_dir`, `state_file`), `start_args`, `messages` (20), `refresh_ms` (3000, 0 turns it off), `open_on_start` (true), `show_split` (`"botright vsplit"` or `"float"`), `timeout` (120000 ms), `state_file`.
 
 ## tmux
 

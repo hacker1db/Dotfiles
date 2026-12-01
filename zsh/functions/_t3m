@@ -53,7 +53,18 @@ _t3m() {
     'help:show help'
   )
 
+  if [[ $words[2] == --target ]]; then
+    if (( CURRENT == 3 )); then
+      compadd -- t3 zerobit
+      return
+    fi
+    local -x T3_TARGET=$words[3]
+    words=($words[1] $words[4,-1])
+    (( CURRENT -= 2 ))
+  fi
+
   if (( CURRENT == 2 )); then
+    [[ $PREFIX == -* ]] && compadd -- --target
     _describe -t commands 't3m command' cmds
     return
   fi

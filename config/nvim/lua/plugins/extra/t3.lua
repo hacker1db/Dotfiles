@@ -2,7 +2,7 @@
 return {
   dir = vim.fn.stdpath("config") .. "/lua/t3",
   name = "t3",
-  cmd = { "T3Start", "T3Send", "T3Steer", "T3Stop", "T3Show", "T3Threads", "T3Providers" },
+  cmd = { "T3Start", "T3Send", "T3Steer", "T3Stop", "T3Show", "T3Threads", "T3Providers", "T3Target" },
   keys = {
     { "<leader>Tn", "<cmd>T3Start<cr>", desc = "T3 start thread" },
     { "<leader>Tn", ":T3Start<cr>", mode = "x", desc = "T3 start thread with selection" },
@@ -20,6 +20,7 @@ return {
     { "<leader>Tt", "<cmd>T3Threads<cr>", desc = "T3 threads (this project)" },
     { "<leader>TT", "<cmd>T3Threads!<cr>", desc = "T3 threads (pick project)" },
     { "<leader>Tp", "<cmd>T3Providers<cr>", desc = "T3 project providers" },
+    { "<leader>Tg", "<cmd>T3Target<cr>", desc = "T3 show target (t3 or zerobit)" },
   },
   opts = {},
   config = function(_, opts)

@@ -20,6 +20,18 @@ load_brew_env() {
     return 1
 }
 
+zerobit_home() {
+    if [[ -n "${ZEROBIT_HOME:-}" ]]; then
+        print -r -- "${ZEROBIT_HOME/#\~/$HOME}"
+    elif [[ "$OSTYPE" == darwin* ]]; then
+        print -r -- "$HOME/Library/Application Support/Zerobit Code"
+    elif [[ "${XDG_DATA_HOME:-}" == /* ]]; then
+        print -r -- "$XDG_DATA_HOME/zerobit-code"
+    else
+        print -r -- "$HOME/.local/share/zerobit-code"
+    fi
+}
+
 deferred_installs_file() { print "${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/deferred-installs" }
 
 link_file() {

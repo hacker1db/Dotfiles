@@ -3,6 +3,7 @@ set -uo pipefail
 source "${0:A:h}/lib.zsh"
 
 LINK_FAILURE=0
+ZEROBIT_HOME_DIR="$(zerobit_home)"
 
 title "Creating symlinks"
 typeset file config entry destination backup
@@ -30,7 +31,8 @@ typeset -a instruction_destinations=(
     "$HOME/.gemini/GEMINI.md"
 )
 typeset t3_agy_dir
-for t3_agy_dir in "$HOME"/.t3/userdata/providers/antigravity/*(N/); do
+for t3_agy_dir in "$HOME"/.t3/userdata/providers/antigravity/*(N/) \
+    "$ZEROBIT_HOME_DIR"/userdata/providers/antigravity/*(N/); do
     instruction_destinations+=("$t3_agy_dir/GEMINI.md")
 done
 for destination in "${instruction_destinations[@]}"; do
@@ -70,7 +72,8 @@ if ! command -v jq >/dev/null 2>&1; then
     warning "jq not found; skipping Antigravity settings"
 else
     for destination in "$HOME/.gemini/antigravity-cli" \
-        "$HOME"/.t3/userdata/providers/antigravity/*/antigravity-acp(N/); do
+        "$HOME"/.t3/userdata/providers/antigravity/*/antigravity-acp(N/) \
+        "$ZEROBIT_HOME_DIR"/userdata/providers/antigravity/*/antigravity-acp(N/); do
         destination="$destination/settings.json"
         mkdir -p "${destination:h}"
         [[ -s "$destination" ]] || print '{}' > "$destination"
@@ -335,51 +338,60 @@ else
     fi
 fi
 
-title "Configuring T3 Code"
-if [[ -d "$HOME/.t3" ]]; then
-    T3_USERDATA="$HOME/.t3/userdata"
-    mkdir -p "$T3_USERDATA"
+configure_t3_app() {
+    local name="$1" home="$2" cli="$3" unit_name="$4"
+    local userdata="$home/userdata" file destination backup rc=0 unit dropin content
+    mkdir -p "$userdata"
     for file in client-settings.json keybindings.json; do
-        destination="$T3_USERDATA/$file"
+        destination="$userdata/$file"
         if [[ -e "$destination" && ! -L "$destination" ]]; then
             backup="$(backup_path "$destination")"
             mv "$destination" "$backup" && print "Backup: $backup"
         fi
         link_file "$DOTFILES/config/t3code/$file" "$destination"
     done
-    if command -v t3 >/dev/null 2>&1; then
-        if ! t3 theme set "$DOTFILES/config/t3code/themes/dark-night.json" --base-dir "$HOME/.t3"; then
-            error "T3 theme configuration failed."
+    if command -v "$cli" >/dev/null 2>&1; then
+        if ! "$cli" theme set "$DOTFILES/config/t3code/themes/dark-night.json" --base-dir "$home"; then
+            error "$name theme configuration failed."
             LINK_FAILURE=1
         fi
     else
-        warning "Skipping T3 theme; install the t3 CLI and rerun link."
+        warning "Skipping $name theme; install the $cli CLI and rerun link."
     fi
-    T3_STATUS=0
-    python3 "$DOTFILES/bin/t3-config" providers --dotfiles-root "$DOTFILES" || T3_STATUS=$?
-    case "$T3_STATUS" in
+    python3 "$DOTFILES/bin/t3-config" providers --dotfiles-root "$DOTFILES" --userdata "$userdata" || rc=$?
+    case "$rc" in
         0) ;;
-        2) warning "Some T3 provider profiles are disabled until provisioned; see the diagnostics above." ;;
-        *) error "T3 provider configuration failed."; LINK_FAILURE=1 ;;
+        2) warning "Some $name provider profiles are disabled until provisioned; see the diagnostics above." ;;
+        *) error "$name provider configuration failed."; LINK_FAILURE=1 ;;
     esac
-    T3_UNIT="$HOME/.config/systemd/user/t3code.service"
-    if command -v systemctl >/dev/null 2>&1 && [[ -f "$T3_UNIT" ]]; then
-        T3_DROPIN="$T3_UNIT.d/claude-path.conf"
-        T3_DROPIN_CONTENT="[Service]
+    unit="$HOME/.config/systemd/user/$unit_name"
+    if command -v systemctl >/dev/null 2>&1 && [[ -f "$unit" ]]; then
+        dropin="$unit.d/claude-path.conf"
+        content="[Service]
 Environment=\"PATH=$HOME/.local/bin:$DOTFILES/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin\""
-        if [[ ! -f "$T3_DROPIN" || "$(<"$T3_DROPIN")" != "$T3_DROPIN_CONTENT" ]]; then
-            mkdir -p "${T3_DROPIN:h}"
-            print -r -- "$T3_DROPIN_CONTENT" > "$T3_DROPIN"
-            if systemctl --user daemon-reload && { ! systemctl --user is-active --quiet t3code.service || systemctl --user restart t3code.service }; then
-                success "Updated T3 service PATH drop-in: $T3_DROPIN"
+        if [[ ! -f "$dropin" || "$(<"$dropin")" != "$content" ]]; then
+            mkdir -p "${dropin:h}"
+            print -r -- "$content" > "$dropin"
+            if systemctl --user daemon-reload && { ! systemctl --user is-active --quiet "$unit_name" || systemctl --user restart "$unit_name" }; then
+                success "Updated $name service PATH drop-in: $dropin"
             else
-                error "Reloading the T3 service failed after updating $T3_DROPIN."
+                error "Reloading the $name service failed after updating $dropin."
                 LINK_FAILURE=1
             fi
         fi
     fi
+}
+
+title "Configuring T3 Code"
+if [[ -d "$HOME/.t3" ]]; then
+    configure_t3_app T3 "$HOME/.t3" t3 t3code.service
 else
     info "Skipping T3 Code; ~/.t3 not found."
+fi
+
+if [[ -d "$ZEROBIT_HOME_DIR" ]]; then
+    title "Configuring Zerobit Code"
+    configure_t3_app Zerobit "$ZEROBIT_HOME_DIR" zerobit zerobitd.service
 fi
 
 title "Configuring agent profiles"

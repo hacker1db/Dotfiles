@@ -12,7 +12,19 @@ codex_generated="$codex_dir/.local/profiles"
 key_file="${FOUNDRY_PROXY_KEY_FILE:-$HOME/.config/foundry-entra-proxy/client.key}"
 plan_root="${PLAN_HOME:-$HOME/notes/SecondBrain/4.Resources/plans}"
 marker="# Codex-managed state below this line is kept when the installer regenerates the profile."
-t3_settings="$HOME/.t3/userdata/settings.json"
+if [[ -n "${ZEROBIT_HOME:-}" ]]; then
+    zerobit_dir="${ZEROBIT_HOME/#\~/$HOME}"
+elif [[ "$OSTYPE" == darwin* ]]; then
+    zerobit_dir="$HOME/Library/Application Support/Zerobit Code"
+elif [[ "${XDG_DATA_HOME:-}" == /* ]]; then
+    zerobit_dir="$XDG_DATA_HOME/zerobit-code"
+else
+    zerobit_dir="$HOME/.local/share/zerobit-code"
+fi
+typeset -a t3_targets=(
+    "$HOME/.t3/userdata/settings.json" "T3 Code"
+    "$zerobit_dir/userdata/settings.json" "Zerobit Code"
+)
 typeset -A codex_links=(
     AGENTS.md "$root/global/AGENTS.md"
     hooks.json "$codex_dir/hooks.json"
@@ -165,23 +177,25 @@ install_fleet() {
 }
 
 sync_t3_claude() {
-    [[ -f "$t3_settings" ]] || return 0
-    local want
-    want="$(jq --arg bin "claude-$1" --arg home "~/.claude-$1" --arg name ".claude-$1" --arg profile "$1" '
-        if (.providerInstances | type) == "object" then
-            .providerInstances |= with_entries(
-                (.value.config.homePath // "") as $h
-                | if .value.driver == "claudeAgent" and (($h | contains($name)) or ($profile == "personal" and ($h == "" or $h == "~/.claude")))
-                then .value.config += {homePath: $home, binaryPath: $bin}
-                else . end)
-        else . end' "$t3_settings" 2>/dev/null)" || { problem "Could not parse $t3_settings"; return }
-    [[ "$want" != "$(jq . "$t3_settings")" ]] || return 0
-    if [[ "$check" -eq 1 ]]; then
-        problem "T3 Code: a Claude instance for $1 has the wrong home or binary in $t3_settings"
-    else
-        print -r -- "$want" > "$t3_settings.tmp" && cat "$t3_settings.tmp" > "$t3_settings" && rm "$t3_settings.tmp" &&
-            print "Pointed the T3 Code Claude $1 instance at ~/.claude-$1 (restart T3 Code to apply)"
-    fi
+    local t3_settings app want
+    for t3_settings app in "${t3_targets[@]}"; do
+        [[ -f "$t3_settings" ]] || continue
+        want="$(jq --arg bin "claude-$1" --arg home "~/.claude-$1" --arg name ".claude-$1" --arg profile "$1" '
+            if (.providerInstances | type) == "object" then
+                .providerInstances |= with_entries(
+                    (.value.config.homePath // "") as $h
+                    | if .value.driver == "claudeAgent" and (($h | contains($name)) or ($profile == "personal" and ($h == "" or $h == "~/.claude")))
+                    then .value.config += {homePath: $home, binaryPath: $bin}
+                    else . end)
+            else . end' "$t3_settings" 2>/dev/null)" || { problem "Could not parse $t3_settings"; continue }
+        [[ "$want" != "$(jq . "$t3_settings")" ]] || continue
+        if [[ "$check" -eq 1 ]]; then
+            problem "$app: a Claude instance for $1 has the wrong home or binary in $t3_settings"
+        else
+            print -r -- "$want" > "$t3_settings.tmp" && cat "$t3_settings.tmp" > "$t3_settings" && rm "$t3_settings.tmp" &&
+                print "Pointed the $app Claude $1 instance at ~/.claude-$1 (restart $app to apply)"
+        fi
+    done
 }
 
 [[ ! -L "$generated" && ! -L "${generated:h}" ]] || die "Refusing symlinked generated directory: $generated"
@@ -267,22 +281,24 @@ state_part() {
 }
 
 sync_t3_codex() {
-    [[ -f "$t3_settings" ]] || return 0
-    local want
-    want="$(jq --arg bin "$root/bin/codex-foundry" --arg home "~/.codex-$1" --arg name ".codex-$1" '
-        if (.providerInstances | type) == "object" then
-            .providerInstances |= with_entries(
-                if .value.driver == "codex" and (((.value.config.homePath // "") + " " + (.value.config.shadowHomePath // "")) | contains($name))
-                then .value.config += {homePath: $home, shadowHomePath: "", binaryPath: $bin}
-                else . end)
-        else . end' "$t3_settings" 2>/dev/null)" || { problem "Could not parse $t3_settings"; return }
-    [[ "$want" != "$(jq . "$t3_settings")" ]] || return 0
-    if [[ "$check" -eq 1 ]]; then
-        problem "T3 Code: a Codex instance for $1 has the wrong home, shadow home or binary in $t3_settings"
-    else
-        print -r -- "$want" > "$t3_settings.tmp" && cat "$t3_settings.tmp" > "$t3_settings" && rm "$t3_settings.tmp" &&
-            print "Pointed the T3 Code Codex $1 instance at ~/.codex-$1 (restart T3 Code to apply)"
-    fi
+    local t3_settings app want
+    for t3_settings app in "${t3_targets[@]}"; do
+        [[ -f "$t3_settings" ]] || continue
+        want="$(jq --arg bin "$root/bin/codex-foundry" --arg home "~/.codex-$1" --arg name ".codex-$1" '
+            if (.providerInstances | type) == "object" then
+                .providerInstances |= with_entries(
+                    if .value.driver == "codex" and (((.value.config.homePath // "") + " " + (.value.config.shadowHomePath // "")) | contains($name))
+                    then .value.config += {homePath: $home, shadowHomePath: "", binaryPath: $bin}
+                    else . end)
+            else . end' "$t3_settings" 2>/dev/null)" || { problem "Could not parse $t3_settings"; continue }
+        [[ "$want" != "$(jq . "$t3_settings")" ]] || continue
+        if [[ "$check" -eq 1 ]]; then
+            problem "$app: a Codex instance for $1 has the wrong home, shadow home or binary in $t3_settings"
+        else
+            print -r -- "$want" > "$t3_settings.tmp" && cat "$t3_settings.tmp" > "$t3_settings" && rm "$t3_settings.tmp" &&
+                print "Pointed the $app Codex $1 instance at ~/.codex-$1 (restart $app to apply)"
+        fi
+    done
 }
 
 unlink_legacy_overlay

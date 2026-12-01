@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# t3m - fzf menus, tmux popups, and shortcuts for the T3 Code CLI (`t3`).
+# t3m - fzf menus, tmux popups, and shortcuts for the T3 Code CLI (`t3`) or the
+# Zerobit Code CLI (`zerobit`).
 #
-# Usage:
+# Usage: t3m [--target t3|zerobit] COMMAND ...
 #   t3m                              Main menu (pick an action)
 #   t3m projects|p                   Pick a project, then act on it
 #   t3m threads|ls|t [PROJECT]       Pick a thread (all projects, or one), then act on it
@@ -32,8 +33,11 @@
 # is shared with the Neovim :T3* commands. `steer`, `stop`, and `project list`
 # need a newer t3 than 0.1.9.
 #
-# Env: T3_CLI (CLI command, default "t3"; may include arguments),
+# Env: T3_TARGET (t3 or zerobit, default t3; --target overrides it),
+#      T3_CLI (CLI command, default "t3"; may include arguments),
 #      T3_BASE_DIR (T3 data dir, exported as T3CODE_HOME; default ~/.t3),
+#      ZEROBIT_CLI, ZEROBIT_BASE_DIR (the same for zerobit: CLI default "zerobit",
+#        data dir exported as ZEROBIT_HOME; inherited T3CODE_* are unset),
 #      T3_START_ARGS (extra `thread start` flags, e.g. "--provider claudeAgent --model claude-haiku-5-5"),
 #      T3M_MESSAGES (show, default 10), T3M_WATCH_MESSAGES (watch, default 15),
 #      T3M_INTERVAL (watch seconds, default 3), T3M_POPUP (set by the tmux bindings).
@@ -43,10 +47,24 @@ set -euo pipefail
 
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/$(basename "${BASH_SOURCE[0]}")"
-STATE="${XDG_STATE_HOME:-$HOME/.local/state}/t3-cli/last-threads.json"
+
+TARGET="${T3_TARGET:-t3}"
+if [ "${1:-}" = --target ]; then
+  [ $# -ge 2 ] || { echo "t3m: --target needs t3 or zerobit" >&2; exit 1; }
+  TARGET="$2"; shift 2
+fi
+case "$TARGET" in
+  t3) NAME="T3"; CLI_VALUE="${T3_CLI:-t3}"; BASE_VALUE="${T3_BASE_DIR:-}"; HOME_VAR=T3CODE_HOME ;;
+  zerobit)
+    NAME="Zerobit"; CLI_VALUE="${ZEROBIT_CLI:-zerobit}"; BASE_VALUE="${ZEROBIT_BASE_DIR:-}"; HOME_VAR=ZEROBIT_HOME
+    while IFS= read -r var; do unset "$var"; done < <(compgen -e | grep '^T3CODE_' || true) ;;
+  *) echo "t3m: unknown target '$TARGET' (use t3 or zerobit)" >&2; exit 1 ;;
+esac
+export T3_TARGET="$TARGET"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/$TARGET-cli/last-threads.json"
 
 # T3_CLI may hold arguments; split on whitespace and expand a leading ~.
-read -r -a T3 <<<"${T3_CLI:-t3}"
+read -r -a T3 <<<"$CLI_VALUE"
 for i in "${!T3[@]}"; do T3[$i]="${T3[$i]/#\~/$HOME}"; done
 t3() { command "${T3[@]}" "$@"; }
 read -r -a START_ARGS <<<"${T3_START_ARGS:-}"
@@ -54,11 +72,19 @@ read -r -a START_ARGS <<<"${T3_START_ARGS:-}"
 # including fzf preview subshells. State keys get a "<home>::" prefix so thread
 # ids from different T3 homes never mix (same as nvim lua/t3).
 KEY_PREFIX=""
-if [ -n "${T3_BASE_DIR:-}" ]; then
-  export T3CODE_HOME="${T3_BASE_DIR/#\~/$HOME}"
-  KEY_PREFIX="$(cd -- "$T3CODE_HOME" 2>/dev/null && pwd -P || printf '%s' "$T3CODE_HOME")::"
+if [ -n "$BASE_VALUE" ]; then
+  export "$HOME_VAR=${BASE_VALUE/#\~/$HOME}"
+  KEY_PREFIX="$(cd -- "${!HOME_VAR}" 2>/dev/null && pwd -P || printf '%s' "${!HOME_VAR}")::"
 fi
-T3_HOME="${T3CODE_HOME:-$HOME/.t3}"
+if [ "$TARGET" = zerobit ]; then
+  if [ -n "${ZEROBIT_HOME:-}" ]; then T3_HOME="$ZEROBIT_HOME"
+  elif [ "$(uname -s)" = Darwin ]; then T3_HOME="$HOME/Library/Application Support/Zerobit Code"
+  elif [[ "${XDG_DATA_HOME:-}" == /* ]]; then T3_HOME="$XDG_DATA_HOME/zerobit-code"
+  else T3_HOME="$HOME/.local/share/zerobit-code"
+  fi
+else
+  T3_HOME="${T3CODE_HOME:-$HOME/.t3}"
+fi
 DB="$T3_HOME/userdata/statev2.sqlite"
 MANIFEST="$T3_HOME/userdata/model-manifest.json"
 SETTINGS="$T3_HOME/userdata/settings.json"
@@ -201,13 +227,13 @@ resolve_project() {
       if [ -z "$(data_projects)" ]; then
         id="$root"
       else
-        confirm "No T3 project contains $(real "$arg"). Add $root?" || die "no project"
-        t3 project add "$root" >&2 || die "t3 project add failed"
+        confirm "No $NAME project contains $(real "$arg"). Add $root?" || die "no project"
+        t3 project add "$root" >&2 || die "${T3[0]##*/} project add failed"
         id="$(project_at "$root")"
       fi
     fi
   fi
-  [ -n "$id" ] || die "no T3 project matches '$arg'"
+  [ -n "$id" ] || die "no $NAME project matches '$arg'"
   printf '%s\n' "$id"
 }
 
@@ -410,7 +436,7 @@ cmd_watch() {
 cmd_window() {
   [ -n "${TMUX:-}" ] || die "not inside tmux"
   local thread; thread="$(target_thread "${1:-}")"
-  tmux new-window -c "$PWD" -n "t3:${thread:0:8}" "$(printf '%q ' "$SELF" watch "$thread")"
+  tmux new-window -c "$PWD" -n "$TARGET:${thread:0:8}" "$(printf '%q ' "$SELF" --target "$TARGET" watch "$thread")"
 }
 
 cmd_show() {
@@ -454,7 +480,7 @@ cmd_rename() {
 cmd_rm() {
   local project; if [ $# -gt 0 ]; then project="$(resolve_project "$1")"; else project="$(pick_project)"; fi
   local name; name="$(project_field "$project" 2) ($(project_field "$project" 3))"
-  confirm "Remove T3 project $name? Files on disk are not touched." || die "cancelled"
+  confirm "Remove $NAME project $name? Files on disk are not touched." || die "cancelled"
   if ! t3 project remove "$project"; then
     confirm "It still has threads. Delete the project AND all its threads?" || die "cancelled"
     t3 project remove --force "$project"
@@ -623,7 +649,7 @@ cmd_menu() {
     $'web\tOpen a thread in the browser' $'pair\tPair a phone (QR code)'
     $'status\tService and remote access status' $'restart\tRestart background service'
     $'doctor\tCheck and repair T3 data' $'update\tUpdate t3')
-  action="$(menu "t3" "${items[@]}")" || return 0
+  action="$(menu "$TARGET" "${items[@]}")" || return 0
   case "$action" in
     start) cmd_start ;;
     send) cmd_send queue ;;
