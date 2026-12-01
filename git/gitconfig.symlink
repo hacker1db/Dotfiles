@@ -139,6 +139,18 @@
     side-by-side = true
     line-numbers = true
     syntax-theme = Dracula
+[delta "dark-night"]
+    file-style = "#708fc0" bold
+    file-decoration-style = "#282c31" ul
+    hunk-header-style = file line-number syntax
+    hunk-header-decoration-style = "#282c31" box
+    minus-style = syntax "#31141a"
+    minus-emph-style = syntax bold "#31141a"
+    line-numbers-minus-style = "#bd7087"
+    line-numbers-plus-style = "#85b480"
+    line-numbers-zero-style = "#7f8386"
+    line-numbers-left-style = "#282c31"
+    line-numbers-right-style = "#282c31"
 [rerere]
     enabled = true
 [gitsh]

@@ -2,7 +2,7 @@
 background-opacity = 0.87
 background-blur = true
 # Color Scheme - linkarzu custom palette
-theme = Eldritch
+theme = Dark-Night
 link-url = true
 window-decoration = true
 window-padding-balance = true

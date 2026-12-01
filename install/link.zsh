@@ -348,7 +348,7 @@ if [[ -d "$HOME/.t3" ]]; then
         link_file "$DOTFILES/config/t3code/$file" "$destination"
     done
     if command -v t3 >/dev/null 2>&1; then
-        if ! t3 theme set "$DOTFILES/config/t3code/themes/eldritch-tmux-nvim.json" --base-dir "$HOME/.t3"; then
+        if ! t3 theme set "$DOTFILES/config/t3code/themes/dark-night.json" --base-dir "$HOME/.t3"; then
             error "T3 theme configuration failed."
             LINK_FAILURE=1
         fi
