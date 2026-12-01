@@ -1,6 +1,3 @@
--- Linkarzu-style color loader
--- Parses active-colorscheme.sh so colors can be shared across apps
-
 local M = {}
 
 local function load_colors()

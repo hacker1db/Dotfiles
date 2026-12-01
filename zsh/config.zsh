@@ -3,14 +3,12 @@ setopt NO_HUP
 setopt NO_LIST_BEEP
 setopt LOCAL_OPTIONS
 setopt LOCAL_TRAPS
-#setopt IGNORE_EOF
 setopt PROMPT_SUBST
 
 HISTFILE=~/.zsh_history
 HISTSIZE=1000
 SAVEHIST=1000
 
-# history
 setopt HIST_VERIFY
 setopt EXTENDED_HISTORY
 setopt HIST_REDUCE_BLANKS
@@ -22,7 +20,6 @@ setopt APPEND_HISTORY
 
 setopt COMPLETE_ALIASES
 
-# make terminal command navigation sane again
 bindkey '^[^[[D' backward-word
 bindkey '^[^[[C' forward-word
 bindkey '^[[5D' beginning-of-line

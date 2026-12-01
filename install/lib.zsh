@@ -1,7 +1,5 @@
 #!/usr/bin/env zsh
 export DOTFILES="${${(%):-%x}:A:h:h}"
-# Steps call helpers from bin/ (skillctl, claude-tmux-cleanup). A fresh
-# bootstrap shell, or one from before a checkout moved, lacks this bin on PATH.
 path=("$DOTFILES/bin" ${path:#$DOTFILES/bin})
 export PATH
 
@@ -208,9 +206,6 @@ op_agent_put_first() {
     ' "$file" > "$tmp" && chmod 600 "$tmp" && mv -f "$tmp" "$file"
 }
 
-# pnpm comes from its standalone installer (https://get.pnpm.io), not Homebrew,
-# so `pnpm self-update` works. PNPM_NO_MODIFY_PATH keeps it from editing the
-# linked ~/.zshrc; zshrc.symlink already puts $PNPM_HOME/bin on PATH.
 ensure_pnpm() {
     local default_home="$HOME/.local/share/pnpm"
     [[ "$OSTYPE" != darwin* ]] || default_home="$HOME/Library/pnpm"

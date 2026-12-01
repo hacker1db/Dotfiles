@@ -7,7 +7,7 @@ return {
         },
         config = function()
             local lualine = require("lualine")
-            local lazy_status = require("lazy.status") -- to configure lazy pending updates count
+            local lazy_status = require("lazy.status")
             lualine.setup({
                 options = {
                     theme = "eldritch",
@@ -17,7 +17,7 @@ return {
                     disabled_filetypes = {},
                 },
                 sections = {
-                    lualine_a = { "mode" }, --"buffers"
+                    lualine_a = { "mode" },
                     lualine_b = { "branch" },
                     lualine_c = {
                         {
@@ -37,7 +37,6 @@ return {
                             sources = { "nvim_diagnostic" },
                             symbols = { error = " ", warn = " ", info = " ", hint = " " },
                         },
-                        -- "encoding",
                         "filetype",
                     },
                     lualine_y = { "progress" },
@@ -60,9 +59,8 @@ return {
                 tabline = {},
                 extensions = { "fugitive" },
                 buffers_color = {
-                    -- Same values as the general color option can be used here.
-                    active = "lualine_{section}_normal",     -- Color for active buffer.
-                    inactive = "lualine_{section}_inactive", -- Color for inactive buffer.
+                    active = "lualine_{section}_normal",
+                    inactive = "lualine_{section}_inactive",
                 },
             })
         end,

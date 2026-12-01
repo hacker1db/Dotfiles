@@ -1,7 +1,6 @@
 vim.api.nvim_create_autocmd("FileType", {
   pattern = "markdown",
   callback = function(ev)
-    -- Disable inline virtual text for markdownlint (keep gutter signs + underline)
     vim.api.nvim_create_autocmd("DiagnosticChanged", {
       buffer = ev.buf,
       once = true,
@@ -51,7 +50,6 @@ vim.api.nvim_create_autocmd("FileType", {
     vim.keymap.set({ "n", "v" }, "<leader>ml", function() insert_link(vim.fn.mode()) end, opts)
     vim.keymap.set({ "n", "v" }, "ml", function() insert_link(vim.fn.mode()) end, opts)
 
-    -- Auto-capitalize markdown heading words on save
     vim.api.nvim_create_autocmd("BufWritePre", {
       buffer = ev.buf,
       callback = function(args)
@@ -71,7 +69,6 @@ vim.api.nvim_create_autocmd("FileType", {
       end,
     })
 
-    -- Update/insert TOC using markdown-toc
     vim.keymap.set("n", "<leader>mt", function()
       local path = vim.fn.expand("%:p")
       vim.fn.system('markdown-toc --bullets "-" -i ' .. vim.fn.shellescape(path))
@@ -82,7 +79,6 @@ vim.api.nvim_create_autocmd("FileType", {
   end
 })
 
--- Enable codelens for markdown buffers
 local function codelens_supported(bufnr)
   for _, c in ipairs(vim.lsp.get_clients({ bufnr = bufnr })) do
     if c.server_capabilities and c.server_capabilities.codeLensProvider then

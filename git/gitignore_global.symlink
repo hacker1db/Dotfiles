@@ -14,19 +14,15 @@ Icon
 .env.*
 *.pem
 *.key
-# Thumbnails
 ._*
 .netrwhist
 # Rider
 .idea
-# Files that might appear on external disk
 .Spotlight-V100
 .Trashes
 .DS_store
-# project-specific vim configurations
 .vimrc.local
 
-# typescript command garbage
 tscommand*.txt
 # localconfig
 config.json
@@ -45,5 +41,4 @@ _bmad/
 .agents/
 .skillctl.yaml
 
-# Google OAuth client JSON files (keep creds in 1Password)
 client_secret*.json

@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Agents pill clicks: left = fleet dashboard popup (mirrors prefix-y),
-# right = jump to next waiting agent (mirrors prefix-n).
 
 case "$BUTTON" in
 right)

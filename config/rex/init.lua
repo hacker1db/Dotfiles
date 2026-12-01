@@ -1,25 +1,10 @@
--- Rex config migrated from tmux (~/.config/tmux/tmux.conf) and Ghostty.
---
--- tmux runs inside Rex, and both use ctrl+a as the prefix. So ctrl+a and
--- ctrl+h/j/k/l are Lua key handlers that check the focused terminal's
--- foreground program: when it is tmux (or vim, nvim, fzf for ctrl+h/j/k/l)
--- they return false and the key goes to the terminal; otherwise they run the
--- Rex action tmux has for the same key.
---
--- A key handler may not call rex.client.queue, so it asks the app with
--- client.perform, which needs Remote Control on in Rex.app's settings
--- (install/osx.zsh sets it). If that fails the handler returns false and the
--- terminal gets the key.
-
 local terminal = "com.superlogical.terminal"
 
--- Name of the focused terminal's foreground program, or nil.
 local function foreground()
   local p = rex.block.call(terminal, "process", {})
   return p and p.foreground and p.foreground.name or nil
 end
 
--- Same programs vim-tmux-navigator hands the key to (vim, nvim, view, fzf).
 local function wants_nav_keys(name)
   if not name then return false end
   name = name:lower()
@@ -29,7 +14,6 @@ local function wants_nav_keys(name)
       or name:match("^l?n?vim?x?diff$") ~= nil
 end
 
--- Ask the app showing this session to perform one of its actions.
 local function perform(ctx, action, args)
   local list = rex.call("client.list", {})
   for _, c in ipairs(list and list.clients or {}) do
@@ -52,42 +36,31 @@ local function perform(ctx, action, args)
   return false
 end
 
--- Prefix: ctrl+a enters the one-key "prefix" mode, unless tmux is in front.
 rex.mode("prefix", { exclusive = true })
 rex.bind("ctrl+a", function(ctx, ev)
   if foreground() == "tmux" then return false end
   return perform(ctx, "client.mode.enter", { name = "prefix", once = true })
 end)
 
--- tmux.conf:23 bind-key a send-prefix
 rex.bind("prefix/a", "pane.send_key", { key = "ctrl+a" })
--- tmux.conf:39 bind = select-layout tiled
 rex.bind("prefix/=", "pane.balance")
--- tmux.conf:58 bind r source-file ...
 rex.bind("prefix/r", "client.config.reload")
--- tmux.conf:60 bind-key x kill-pane
 rex.bind("prefix/x", "pane.close")
--- tmux.conf:63 bind N new-window
 rex.bind("prefix/shift+n", "client.tab.new")
--- tmux.conf:66-68 splits
 rex.bind("prefix/\\", "pane.split", { direction = "right" })
 rex.bind("prefix/shift+\\", "pane.split", { direction = "right" })
 rex.bind("prefix/-", "pane.split", { direction = "down" })
--- tmux.conf:74-77 pane focus
 rex.bind("prefix/h", "pane.focus", { direction = "left" })
 rex.bind("prefix/j", "pane.focus", { direction = "down" })
 rex.bind("prefix/k", "pane.focus", { direction = "up" })
 rex.bind("prefix/l", "pane.focus", { direction = "right" })
--- tmux.conf:83-88 resize / zoom (bind -r)
 rex.bind("prefix/shift+h", "pane.resize", { amount = 10, direction = "left" })
 rex.bind("prefix/shift+j", "pane.resize", { amount = 10, direction = "down" })
 rex.bind("prefix/shift+k", "pane.resize", { amount = 10, direction = "up" })
 rex.bind("prefix/shift+l", "pane.resize", { amount = 10, direction = "right" })
 rex.bind("prefix/shift+m", "pane.zoom")
--- tmux.conf:118 bind Up new-window ... (swap-pane/select-window not migrated)
 rex.bind("prefix/up", "client.tab.new")
 
--- Repeat mode for tmux `bind -r` bindings: ctrl+a ctrl+r enters, enter/escape leaves.
 rex.mode("repeat", { exclusive = true })
 rex.bind("prefix/ctrl+r", "client.mode.enter", { name = "repeat" })
 rex.bind("repeat/enter", "client.mode.exit")
@@ -98,9 +71,6 @@ rex.bind("repeat/shift+k", "pane.resize", { amount = 10, direction = "up" })
 rex.bind("repeat/shift+l", "pane.resize", { amount = 10, direction = "right" })
 rex.bind("repeat/shift+m", "pane.zoom")
 
--- Colors: Rex has no theme setting in init.lua, so this palette action imports
--- the same Eldritch theme Ghostty uses and selects it. Run "Import Eldritch
--- Theme" from the command palette once on a new machine.
 rex.action{
   name  = "import_eldritch_theme",
   title = "Import Eldritch Theme",
@@ -113,9 +83,6 @@ rex.action{
   end,
 }
 
--- Imports the Ghostty theme for the dotfiles theme in ~/.config/theme/current
--- (set by ./install.sh theme apply) and selects it. Run "Import Current Theme"
--- after switching themes; Rex keeps its own copy and does not follow Ghostty.
 local function current_ghostty_theme()
   local f = io.open((os.getenv("HOME") or "") .. "/.config/theme/current", "r")
   if not f then return nil end
@@ -139,9 +106,6 @@ rex.action{
   end,
 }
 
--- ctrl+h/j/k/l move between panes everywhere (vim-tmux-navigator style).
--- In tmux, vim-tmux-navigator handles the key; in vim/nvim/fzf the program
--- keeps it; otherwise Rex moves focus between its own panes.
 for key, direction in pairs({ h = "left", j = "down", k = "up", l = "right" }) do
   rex.bind("ctrl+" .. key, function(ctx, ev)
     local program = foreground()

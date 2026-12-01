@@ -1,5 +1,4 @@
 #!/usr/bin/env zsh
-# Reset tmux pane state after Claude agent teams modify it
 # Hook: SessionEnd — adapted from nicknisi/dotfiles (MIT)
 
 if [[ -n "$TMUX" ]]; then

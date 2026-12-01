@@ -58,7 +58,7 @@ typeset -a drives=("$HOME"/OneDrive*(N))
 [[ "${#drives}" -le 1 ]] || die "Expected at most one ~/OneDrive* directory, found ${#drives}."
 localrc_target="${drives[1]:-}/Personal/.localrc"
 if [[ "${#drives}" -eq 0 ]]; then
-    : # no OneDrive on this machine (Linux); use whatever ~/.localrc exists
+    :
 elif [[ ! -f "$localrc_target" ]]; then
     die "OneDrive has not synced $localrc_target yet."
 elif [[ -L "$HOME/.localrc" && "$(readlink "$HOME/.localrc")" == "$localrc_target" ]]; then
