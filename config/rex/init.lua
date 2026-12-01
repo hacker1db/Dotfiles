@@ -113,6 +113,32 @@ rex.action{
   end,
 }
 
+-- Imports the Ghostty theme for the dotfiles theme in ~/.config/theme/current
+-- (set by ./install.sh theme apply) and selects it. Run "Import Current Theme"
+-- after switching themes; Rex keeps its own copy and does not follow Ghostty.
+local function current_ghostty_theme()
+  local f = io.open((os.getenv("HOME") or "") .. "/.config/theme/current", "r")
+  if not f then return nil end
+  local name = (f:read("*l") or ""):gsub("%s", "")
+  f:close()
+  if name == "" then return nil end
+  return (name:gsub("(%a)(%w*)", function(first, rest) return first:upper() .. rest end))
+end
+
+rex.action{
+  name  = "import_current_theme",
+  title = "Import Current Theme",
+  description = "Import the Ghostty theme for ~/.config/theme/current (from dotfiles) and select it.",
+  category = "Theme",
+  run   = function(ctx, args)
+    local theme = current_ghostty_theme()
+    if not theme then return end
+    rex.client.queue("client.theme.import", {
+      path = os.getenv("HOME") .. "/.config/ghostty/themes/" .. theme,
+    })
+  end,
+}
+
 -- ctrl+h/j/k/l move between panes everywhere (vim-tmux-navigator style).
 -- In tmux, vim-tmux-navigator handles the key; in vim/nvim/fzf the program
 -- keeps it; otherwise Rex moves focus between its own panes.

@@ -1,0 +1,14 @@
+[custom_theme]
+base = "catppuccin-mocha"
+label = "Dark Night"
+accent = "#4f7b92"
+panel = "#07070c"
+noteBorder = "#ad8ba4"
+
+[custom_theme.syntax_scopes]
+"keyword" = "#ad8ba4"
+"string" = "#85b480"
+"comment" = "#7f8386"
+"punctuation.definition.comment" = "#7f8386"
+"keyword.operator" = "#78afa9"
+"variable" = "#8c92a7"

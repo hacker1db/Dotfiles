@@ -24,6 +24,20 @@ while read -r key; do
 done < <(git config --name-only --get-regexp '^filter\..*\.(clean|smudge|process)$' 2>/dev/null)
 INDEX=$(git "${neutral[@]}" --no-optional-locks status --porcelain -b --ignore-submodules=all 2>/dev/null)
 
+c_added='#a6e3a1' c_modified='#f9e2af' c_untracked='#fab387' c_renamed='#fab387' c_deleted='#f38ba8'
+c_unmerged='#f38ba8' c_stashed='#cba6f7' c_ahead='#89b4fa' c_behind='#89dceb' c_clean='#a6e3a1'
+while read -r opt val; do
+  val="${val//\"/}"
+  [[ "$val" =~ ^#[0-9a-fA-F]{6}$ ]] || continue
+  case "$opt" in
+    @theme_git_added) c_added="$val" ;; @theme_git_modified) c_modified="$val" ;;
+    @theme_git_untracked) c_untracked="$val" ;; @theme_git_renamed) c_renamed="$val" ;;
+    @theme_git_deleted) c_deleted="$val" ;; @theme_git_unmerged) c_unmerged="$val" ;;
+    @theme_git_stashed) c_stashed="$val" ;; @theme_git_ahead) c_ahead="$val" ;;
+    @theme_git_behind) c_behind="$val" ;; @theme_git_clean) c_clean="$val" ;;
+  esac
+done < <(tmux show -g 2>/dev/null | grep '^@theme_git_')
+
 GIT_ADDED=''
 GIT_MODIFIED=''
 GIT_UNTRACKED=''
@@ -37,30 +51,30 @@ GIT_DIVERGED='󰧈'
 GIT_CLEAN=''
 
 # Check for untracked files
-[[ $(echo "$INDEX" | grep -E '^\?\? ' 2>/dev/null) ]] && git_status="${git_status}#[fg=#fab387,bold]${GIT_UNTRACKED} #[fg=default,nobold]"
+[[ $(echo "$INDEX" | grep -E '^\?\? ' 2>/dev/null) ]] && git_status="${git_status}#[fg=${c_untracked},bold]${GIT_UNTRACKED} #[fg=default,nobold]"
 
 # Check for staged files
 if [[ $(echo "$INDEX" | grep '^A[ MDAU] ' 2>/dev/null) ]] || [[ $(echo "$INDEX" | grep '^M[ MD] ' 2>/dev/null) ]] || [[ $(echo "$INDEX" | grep '^UA' 2>/dev/null) ]]; then
-  git_status="${git_status}#[fg=#a6e3a1,bold]${GIT_ADDED} #[fg=default,nobold]"
+  git_status="${git_status}#[fg=${c_added},bold]${GIT_ADDED} #[fg=default,nobold]"
 fi
 
 # Check for modified files
-[[ $(echo "$INDEX" | grep '^[ MARC ]M ' 2>/dev/null) ]] && git_status="${git_status}#[fg=#f9e2af,bold]${GIT_MODIFIED} #[fg=default,nobold]"
+[[ $(echo "$INDEX" | grep '^[ MARC ]M ' 2>/dev/null) ]] && git_status="${git_status}#[fg=${c_modified},bold]${GIT_MODIFIED} #[fg=default,nobold]"
 
 # Check for renamed files
-[[ $(echo "$INDEX" | grep '^R[ MD] ' 2>/dev/null) ]] && git_status="${git_status}#[fg=#fab387,bold]${GIT_RENAMED} #[fg=default,nobold]"
+[[ $(echo "$INDEX" | grep '^R[ MD] ' 2>/dev/null) ]] && git_status="${git_status}#[fg=${c_renamed},bold]${GIT_RENAMED} #[fg=default,nobold]"
 
 # Check for deleted files
 if [[ $(echo "$INDEX" | grep '^[MARCDU ]D ' 2>/dev/null) ]] || [[ $(echo "$INDEX" | grep '^D[ UM] ' 2>/dev/null) ]]; then
-  git_status="${git_status}#[fg=#f38ba8,bold]${GIT_DELETED} #[fg=default,nobold]"
+  git_status="${git_status}#[fg=${c_deleted},bold]${GIT_DELETED} #[fg=default,nobold]"
 fi
 
 # Check for stashes
-git rev-parse --verify -q refs/stash >/dev/null 2>&1 && git_status="${git_status}#[fg=#cba6f7,bold]${GIT_STASHED} #[fg=default,nobold]"
+git rev-parse --verify -q refs/stash >/dev/null 2>&1 && git_status="${git_status}#[fg=${c_stashed},bold]${GIT_STASHED} #[fg=default,nobold]"
 
 # Check for unmerged files
 if [[ $(echo "$INDEX" | grep '^U[UDA] ' 2>/dev/null) ]] || [[ $(echo "$INDEX" | grep '^AA ' 2>/dev/null) ]] || [[ $(echo "$INDEX" | grep '^DD ' 2>/dev/null) ]] || [[ $(echo "$INDEX" | grep '^[DA]U ' 2>/dev/null) ]]; then
-  git_status="${git_status}#[fg=#f38ba8,bold]${GIT_UNMERGED} #[fg=default,nobold]"
+  git_status="${git_status}#[fg=${c_unmerged},bold]${GIT_UNMERGED} #[fg=default,nobold]"
 fi
 
 # Check if ahead/behind/diverged
@@ -70,14 +84,14 @@ is_behind=false
 [[ $(echo "$INDEX" | grep '^## [^ ]\+ .*behind' 2>/dev/null) ]] && is_behind=true
 
 if [[ "$is_ahead" == true && "$is_behind" == true ]]; then
-  git_status="${git_status}#[fg=#89b4fa,bold]${GIT_DIVERGED} #[fg=default,nobold]"
+  git_status="${git_status}#[fg=${c_ahead},bold]${GIT_DIVERGED} #[fg=default,nobold]"
 else
-  [[ "$is_ahead" == true ]] && git_status="${git_status}#[fg=#89b4fa,bold]${GIT_AHEAD} #[fg=default,nobold]"
-  [[ "$is_behind" == true ]] && git_status="${git_status}#[fg=#89dceb,bold]${GIT_BEHIND} #[fg=default,nobold]"
+  [[ "$is_ahead" == true ]] && git_status="${git_status}#[fg=${c_ahead},bold]${GIT_AHEAD} #[fg=default,nobold]"
+  [[ "$is_behind" == true ]] && git_status="${git_status}#[fg=${c_behind},bold]${GIT_BEHIND} #[fg=default,nobold]"
 fi
 
 # If no status, show clean
-[[ -z "$git_status" ]] && git_status="#[fg=#a6e3a1,bold]${GIT_CLEAN} #[fg=default,nobold]"
+[[ -z "$git_status" ]] && git_status="#[fg=${c_clean},bold]${GIT_CLEAN} #[fg=default,nobold]"
 
 # Output format
 if [[ -n "$git_status" ]]; then
