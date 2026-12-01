@@ -1,6 +1,4 @@
--- T3 Code or Zerobit Code threads from Neovim (lua/t3). Target: opts.target, else
--- $T3_TARGET, else "t3"; :T3Target switches it. CLI: opts.cmd, else $T3_CLI, else "t3"
--- (zerobit: opts.zerobit.cmd, else $ZEROBIT_CLI, else "zerobit").
+-- T3 Code threads from Neovim (lua/t3). CLI: opts.cmd, else $T3_CLI, else "t3".
 return {
   dir = vim.fn.stdpath("config") .. "/lua/t3",
   name = "t3",

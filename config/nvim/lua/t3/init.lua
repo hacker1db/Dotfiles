@@ -1,16 +1,11 @@
--- t3: drive T3 Code (or Zerobit Code) agent threads from Neovim through their CLI.
+-- t3: drive T3 Code agent threads from Neovim through the `t3` CLI.
 --
--- Every CLI call is async (vim.system); nothing blocks the UI. The target is
--- "t3" (stock T3 Code) or "zerobit" (Zerobit Code); opts.target, else
--- $T3_TARGET, else "t3". :T3Target switches it at runtime.
+-- Every CLI call is async (vim.system); nothing blocks the UI. The CLI command
+-- comes from opts.cmd, then $T3_CLI, then "t3". It may be a string with
+-- arguments ("node ~/src/t3code/apps/server/src/bin.ts") or a list.
 --
--- t3:      CLI opts.cmd, then $T3_CLI, then "t3"; home exported as T3CODE_HOME;
---          state ~/.local/state/t3-cli/last-threads.json.
--- zerobit: CLI opts.zerobit.cmd, then $ZEROBIT_CLI, then "zerobit"; home
---          exported as ZEROBIT_HOME and every inherited T3CODE_* dropped;
---          state ~/.local/state/zerobit-cli/last-threads.json.
--- A CLI may be a string with arguments ("node ~/src/t3code/apps/server/src/bin.ts")
--- or a list. The state files are shared with bin/t3m.
+-- The last thread used per project is stored in
+-- ~/.local/state/t3-cli/last-threads.json, shared with bin/t3m.
 
 local M = {}
 
@@ -33,8 +28,7 @@ local function state_path(name)
 end
 
 M.config = {
-  target = nil, -- "t3" or "zerobit"; nil = $T3_TARGET, else "t3"
-  -- t3 target:
+  target = nil,
   cmd = nil, -- string or list; nil = $T3_CLI or "t3"
   base_dir = nil, -- T3 data dir (exported as T3CODE_HOME); nil = $T3_BASE_DIR, else the CLI default (~/.t3)
   -- Extra `thread start` flags (list or string); nil = $T3_START_ARGS,
@@ -48,13 +42,12 @@ M.config = {
   -- Same path as bin/t3m, which honors $XDG_STATE_HOME.
   state_file = state_path("t3-cli"),
   zerobit = {
-    cmd = nil, -- nil = $ZEROBIT_CLI or "zerobit"
-    base_dir = nil, -- exported as ZEROBIT_HOME; nil = $ZEROBIT_BASE_DIR, else the CLI default
+    cmd = nil,
+    base_dir = nil,
     state_file = state_path("zerobit-cli"),
   },
 }
 
--- Per-target options: the top-level ones belong to the t3 target.
 local function tconf(tg)
   return tg == "zerobit" and M.config.zerobit or M.config
 end
@@ -83,24 +76,21 @@ local function words(value)
   return list
 end
 
--- Resolve the target's CLI command into an argv prefix.
+-- Resolve the CLI command into an argv prefix.
 local function cli(tg)
   local argv = words(tconf(tg).cmd or vim.env[TARGETS[tg].cli_env])
   if #argv == 0 then argv = { TARGETS[tg].cmd } end
   return argv
 end
 
--- Data dir, or nil for the CLI default. `--base-dir` only works after the
--- subcommand, so it is passed as T3CODE_HOME (or ZEROBIT_HOME), which every CLI
--- version reads.
+-- T3 data dir, or nil for the CLI default. `--base-dir` only works after the
+-- subcommand, so it is passed as T3CODE_HOME, which every CLI version reads.
 local function base_dir(tg)
   local dir = tconf(tg).base_dir or vim.env[TARGETS[tg].base_env]
   if dir == nil or dir == "" then return nil end
   return (dir:gsub("^~", vim.env.HOME))
 end
 
--- vim.system env for the target. Zerobit ignores T3CODE_*, so they are dropped
--- rather than passed along; the t3 target keeps the inherited environment.
 local function cli_env(tg)
   local t, home = TARGETS[tg], base_dir(tg)
   if not t.drop_prefix then return home and { [t.home_env] = home } or nil, false end
@@ -112,7 +102,7 @@ local function cli_env(tg)
   return env, true
 end
 
--- Run `<cli> <args>`; cb(stdout) on success, cb(nil, err) on failure. opts.stdin, opts.cwd.
+-- Run `t3 <args>`; cb(stdout) on success, cb(nil, err) on failure. opts.stdin, opts.cwd.
 local function run(tg, args, opts, cb)
   opts = opts or {}
   local argv = vim.list_extend(cli(tg), args)
@@ -466,7 +456,7 @@ end
 -- transcript buffer
 ---------------------------------------------------------------------------
 
-local views = {} -- "<target>:<thread_id>" -> { buf, timer, project, status, target }
+local views = {} -- thread_id -> { buf, timer, project, status }
 
 local function render(view, data)
   local t = data.thread or {}

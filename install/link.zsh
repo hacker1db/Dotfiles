@@ -65,7 +65,7 @@ done
 title "Merging Antigravity settings"
 # agy rewrites settings.json (trusted workspaces, model, /config changes), so
 # merge the tracked keys into each machine-owned file instead of linking it.
-# T3 and Zerobit run Antigravity with their own --gemini-dir, so their copies get the same keys.
+# T3 runs Antigravity with its own --gemini-dir, so its copies get the same keys.
 # Tracked permission rules are added to local ones, never replacing them.
 typeset agy_settings="$DOTFILES/antigravity/antigravity-settings.json" agy_merged
 if ! command -v jq >/dev/null 2>&1; then
@@ -338,7 +338,6 @@ else
     fi
 fi
 
-# $1 label, $2 data dir, $3 CLI, $4 systemd user unit
 configure_t3_app() {
     local name="$1" home="$2" cli="$3" unit_name="$4"
     local userdata="$home/userdata" file destination backup rc=0 unit dropin content

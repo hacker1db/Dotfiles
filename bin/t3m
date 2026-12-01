@@ -48,8 +48,6 @@ set -euo pipefail
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/$(basename "${BASH_SOURCE[0]}")"
 
-# Target: stock T3 Code (t3) or Zerobit Code (zerobit). Exported so fzf previews
-# and completion helpers that re-run this script use the same one.
 TARGET="${T3_TARGET:-t3}"
 if [ "${1:-}" = --target ]; then
   [ $# -ge 2 ] || { echo "t3m: --target needs t3 or zerobit" >&2; exit 1; }
@@ -59,21 +57,20 @@ case "$TARGET" in
   t3) NAME="T3"; CLI_VALUE="${T3_CLI:-t3}"; BASE_VALUE="${T3_BASE_DIR:-}"; HOME_VAR=T3CODE_HOME ;;
   zerobit)
     NAME="Zerobit"; CLI_VALUE="${ZEROBIT_CLI:-zerobit}"; BASE_VALUE="${ZEROBIT_BASE_DIR:-}"; HOME_VAR=ZEROBIT_HOME
-    # Zerobit ignores T3CODE_*; drop them so nothing suggests otherwise.
     while IFS= read -r var; do unset "$var"; done < <(compgen -e | grep '^T3CODE_' || true) ;;
   *) echo "t3m: unknown target '$TARGET' (use t3 or zerobit)" >&2; exit 1 ;;
 esac
 export T3_TARGET="$TARGET"
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/$TARGET-cli/last-threads.json"
 
-# The CLI value may hold arguments; split on whitespace and expand a leading ~.
+# T3_CLI may hold arguments; split on whitespace and expand a leading ~.
 read -r -a T3 <<<"$CLI_VALUE"
 for i in "${!T3[@]}"; do T3[$i]="${T3[$i]/#\~/$HOME}"; done
 t3() { command "${T3[@]}" "$@"; }
 read -r -a START_ARGS <<<"${T3_START_ARGS:-}"
-# `--base-dir` only works after the subcommand; T3CODE_HOME (ZEROBIT_HOME) works
-# everywhere, including fzf preview subshells. State keys get a "<home>::" prefix
-# so thread ids from different homes never mix (same as nvim lua/t3).
+# `--base-dir` only works after the subcommand; T3CODE_HOME works everywhere,
+# including fzf preview subshells. State keys get a "<home>::" prefix so thread
+# ids from different T3 homes never mix (same as nvim lua/t3).
 KEY_PREFIX=""
 if [ -n "$BASE_VALUE" ]; then
   export "$HOME_VAR=${BASE_VALUE/#\~/$HOME}"
