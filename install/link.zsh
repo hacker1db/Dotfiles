@@ -269,6 +269,20 @@ else
     fi
 fi
 
+title "Enabling Codex Vim mode"
+if [[ -L "$CODEX_CONFIG" ]]; then
+    warning "Set tui.vim_mode_default = true in the source of $CODEX_CONFIG"
+elif ! command -v yq >/dev/null; then
+    warning "yq is required to set tui.vim_mode_default in $CODEX_CONFIG"
+elif [[ "$(yq -p toml -o yaml '.tui.vim_mode_default == true' "$CODEX_CONFIG")" == true ]]; then
+    print "Vim mode is already the default in $CODEX_CONFIG"
+elif yq -p toml -o toml -i '.tui.vim_mode_default = true' "$CODEX_CONFIG"; then
+    print "Enabled Vim mode by default in $CODEX_CONFIG"
+else
+    warning "Could not set tui.vim_mode_default in $CODEX_CONFIG"
+    LINK_FAILURE=1
+fi
+
 title "Installing the Go plan CLI"
 PLAN_REPO_DIR="${PLAN_MANAGER_REPO_DIR:-}"
 if [[ -z "$PLAN_REPO_DIR" && -n "$GH_USER" ]]; then

@@ -6,6 +6,9 @@
 model          = "gpt-6.1-sol"   # or gpt-6-luna, gpt-6-astra (must be on the proxy allowlist)
 model_provider = "foundry"
 
+[tui]
+vim_mode_default = true
+
 [model_providers.foundry]
 name                   = "Azure AI Foundry via foundry-entra-proxy"
 base_url               = "http://127.0.0.1:8787/openai/v1"
