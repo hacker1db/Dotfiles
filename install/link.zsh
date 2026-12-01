@@ -3,15 +3,12 @@ set -uo pipefail
 source "${0:A:h}/lib.zsh"
 
 LINK_FAILURE=0
+ZEROBIT_HOME_DIR="$(zerobit_home)"
 
 title "Creating symlinks"
-typeset file config entry destination backup
+typeset file config entry destination
 for file in "$DOTFILES"/*.symlink(N) "$DOTFILES"/*/*.symlink(N) "$DOTFILES"/*/*/*.symlink(N); do
     destination="$HOME/.${${file:t}%.symlink}"
-    if [[ "${destination:t}" == .zsh(rc|env) && -e "$destination" && ! -L "$destination" ]]; then
-        backup="$(backup_path "$destination")"
-        mv "$destination" "$backup" && print "Moved $destination to $backup; put machine-specific settings in ~/.localrc"
-    fi
     link_file "$file" "$destination"
 done
 
@@ -29,9 +26,9 @@ typeset -a instruction_destinations=(
     "$HOME/.copilot/copilot-instructions.md"
     "$HOME/.gemini/GEMINI.md"
 )
-typeset t3_agy_dir
-for t3_agy_dir in "$HOME"/.t3/userdata/providers/antigravity/*(N/); do
-    instruction_destinations+=("$t3_agy_dir/GEMINI.md")
+typeset zb_agy_dir
+for zb_agy_dir in "$ZEROBIT_HOME_DIR"/userdata/providers/antigravity/*(N/); do
+    instruction_destinations+=("$zb_agy_dir/GEMINI.md")
 done
 for destination in "${instruction_destinations[@]}"; do
     if [[ -e "$destination" && "$instructions" -ef "$destination" ]]; then
@@ -43,34 +40,19 @@ for destination in "${instruction_destinations[@]}"; do
         continue
     fi
     mkdir -p "${destination:h}"
-    if [[ -e "$destination" || -L "$destination" ]]; then
-        backup="$(backup_path "$destination")"
-        if ! mv "$destination" "$backup"; then
-            error "Could not back up $destination"
-            LINK_FAILURE=1
-            continue
-        fi
-        print "Preserved existing instruction file: $backup"
-    fi
-    if ln -s "$instructions" "$destination"; then
-        print "Linked $destination -> $instructions"
-    else
-        error "Could not link $destination"
-        LINK_FAILURE=1
-    fi
+    link_file "$instructions" "$destination"
 done
 
 title "Merging Antigravity settings"
 # agy rewrites settings.json (trusted workspaces, model, /config changes), so
 # merge the tracked keys into each machine-owned file instead of linking it.
-# T3 runs Antigravity with its own --gemini-dir, so its copies get the same keys.
 # Tracked permission rules are added to local ones, never replacing them.
 typeset agy_settings="$DOTFILES/antigravity/antigravity-settings.json" agy_merged
 if ! command -v jq >/dev/null 2>&1; then
     warning "jq not found; skipping Antigravity settings"
 else
     for destination in "$HOME/.gemini/antigravity-cli" \
-        "$HOME"/.t3/userdata/providers/antigravity/*/antigravity-acp(N/); do
+        "$ZEROBIT_HOME_DIR"/userdata/providers/antigravity/*/antigravity-acp(N/); do
         destination="$destination/settings.json"
         mkdir -p "${destination:h}"
         [[ -s "$destination" ]] || print '{}' > "$destination"
@@ -123,13 +105,7 @@ for hook_src destination in "${(@kv)agent_hooks}"; do
         continue
     fi
     mkdir -p "${destination:h}"
-    if [[ -e "$destination" && ! -L "$destination" ]]; then
-        backup="$(backup_path "$destination")"
-        mv "$destination" "$backup"
-        print "Preserved existing hook file: $backup"
-    fi
-    ln -sfn "$hook_src" "$destination"
-    print "Linked $destination -> $hook_src"
+    link_file "$hook_src" "$destination"
 done
 
 title "Linking Git templates"
@@ -335,52 +311,59 @@ else
     fi
 fi
 
-title "Configuring T3 Code"
-if [[ -d "$HOME/.t3" ]]; then
-    T3_USERDATA="$HOME/.t3/userdata"
-    mkdir -p "$T3_USERDATA"
-    for file in client-settings.json keybindings.json; do
-        destination="$T3_USERDATA/$file"
-        if [[ -e "$destination" && ! -L "$destination" ]]; then
-            backup="$(backup_path "$destination")"
-            mv "$destination" "$backup" && print "Backup: $backup"
-        fi
-        link_file "$DOTFILES/config/t3code/$file" "$destination"
-    done
-    if command -v t3 >/dev/null 2>&1; then
-        if ! t3 theme set "$DOTFILES/config/t3code/themes/dark-night.json" --base-dir "$HOME/.t3"; then
-            error "T3 theme configuration failed."
-            LINK_FAILURE=1
+in_dotfiles_checkout() {
+    [[ "$1" == "$DOTFILES/"* ]] || { [[ -d "${DOTFILES:h}/.bare" ]] && [[ "$1" == "${DOTFILES:h}/"* ]] }
+}
+
+title "Releasing stock T3 Code from dotfiles"
+typeset t3_userdata="$HOME/.t3/userdata" t3_link t3_target t3_dropin t3_found
+typeset -i t3_released=0
+for t3_link in "$t3_userdata"/{client-settings,keybindings}.json(N@) "$t3_userdata"/providers/antigravity/*/GEMINI.md(N@); do
+    t3_target="$(readlink "$t3_link")"
+    [[ "$t3_target" == */config/t3code/* || "$t3_target" == */global/AGENTS.md ]] || continue
+    in_dotfiles_checkout "$t3_target" || continue
+    if rm "$t3_link"; then
+        print "Removed $t3_link (-> $t3_target)"
+        t3_released+=1
+    else
+        error "Could not remove $t3_link"
+        LINK_FAILURE=1
+    fi
+done
+t3_dropin="$HOME/.config/systemd/user/t3code.service.d/claude-path.conf"
+if [[ -f "$t3_dropin" && ! -L "$t3_dropin" && "$(<"$t3_dropin")" == "[Service]"$'\n''Environment="PATH='"$HOME"'/.local/bin:'*'/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin"' ]]; then
+    if rm "$t3_dropin"; then
+        rmdir "${t3_dropin:h}" 2>/dev/null
+        print "Removed $t3_dropin"
+        t3_released+=1
+        if command -v systemctl >/dev/null 2>&1 && ! systemctl --user daemon-reload; then
+            warning "systemctl --user daemon-reload failed; t3code.service keeps the old PATH until the next reload."
         fi
     else
-        warning "Skipping T3 theme; install the t3 CLI and rerun link."
+        error "Could not remove $t3_dropin"
+        LINK_FAILURE=1
     fi
-    T3_STATUS=0
-    python3 "$DOTFILES/bin/t3-config" providers --dotfiles-root "$DOTFILES" || T3_STATUS=$?
-    case "$T3_STATUS" in
-        0) ;;
-        2) warning "Some T3 provider profiles are disabled until provisioned; see the diagnostics above." ;;
-        *) error "T3 provider configuration failed."; LINK_FAILURE=1 ;;
-    esac
-    T3_UNIT="$HOME/.config/systemd/user/t3code.service"
-    if command -v systemctl >/dev/null 2>&1 && [[ -f "$T3_UNIT" ]]; then
-        T3_DROPIN="$T3_UNIT.d/claude-path.conf"
-        T3_DROPIN_CONTENT="[Service]
-Environment=\"PATH=$HOME/.local/bin:$DOTFILES/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin\""
-        if [[ ! -f "$T3_DROPIN" || "$(<"$T3_DROPIN")" != "$T3_DROPIN_CONTENT" ]]; then
-            mkdir -p "${T3_DROPIN:h}"
-            print -r -- "$T3_DROPIN_CONTENT" > "$T3_DROPIN"
-            if systemctl --user daemon-reload && { ! systemctl --user is-active --quiet t3code.service || systemctl --user restart t3code.service }; then
-                success "Updated T3 service PATH drop-in: $T3_DROPIN"
-            else
-                error "Reloading the T3 service failed after updating $T3_DROPIN."
-                LINK_FAILURE=1
-            fi
-        fi
-    fi
-else
-    info "Skipping T3 Code; ~/.t3 not found."
 fi
+if [[ -L "$HOME/.config/t3code" ]]; then
+    t3_target="$(readlink "$HOME/.config/t3code")"
+    if [[ "$t3_target" == */config/t3code ]] && in_dotfiles_checkout "$t3_target" && rm "$HOME/.config/t3code"; then
+        print "Removed $HOME/.config/t3code (-> $t3_target)"
+        t3_released+=1
+    fi
+fi
+(( t3_released )) || print "Stock T3 Code has no dotfiles links or drop-ins."
+if [[ -f "$t3_userdata/settings.json" ]] && command -v jq >/dev/null 2>&1; then
+    t3_found="$(jq -r --arg theme "$(jq -r '.id // empty' "$DOTFILES/config/zerobit/themes/dark-night.json" 2>/dev/null)" '
+        [ (.providerInstances // {} | to_entries[]
+            | select((.key | startswith("dotfiles-")) or ((.key == "claudeAgent" or .key == "codex") and (.value.config.homePath // "") != ""))
+            | "providerInstances.\(.key)"),
+          (if $theme != "" and .defaultTheme == $theme then "defaultTheme (\($theme))" else empty end)
+        ] | join(", ")' "$t3_userdata/settings.json" 2>/dev/null)"
+    [[ -z "$t3_found" ]] || info "Left unchanged in $t3_userdata/settings.json (entries dotfiles set earlier; reset them in T3 Code if unwanted): $t3_found"
+fi
+for t3_link in "$t3_userdata"/themes/{dark-night,eldritch-tmux-nvim}.json(N) "$t3_userdata"/providers/antigravity/*/antigravity-acp/settings.json(N); do
+    info "Left unchanged: $t3_link (published or merged by dotfiles earlier)"
+done
 
 title "Configuring agent profiles"
 PROFILES_INCOMPLETE=0
@@ -392,6 +375,45 @@ if [[ "$profiles_rc" -eq 2 ]]; then
 elif [[ "$profiles_rc" -ne 0 ]]; then
     error "Agent profile setup failed."
     LINK_FAILURE=1
+fi
+
+if [[ -d "$ZEROBIT_HOME_DIR" ]]; then
+    title "Configuring Zerobit Code"
+    typeset zb_userdata="$ZEROBIT_HOME_DIR/userdata" zb_unit="$HOME/.config/systemd/user/zerobitd.service" zb_dropin zb_dropin_content
+    typeset -i zb_rc=0
+    mkdir -p "$zb_userdata"
+    for file in client-settings.json keybindings.json; do
+        link_file "$DOTFILES/config/zerobit/$file" "$zb_userdata/$file"
+    done
+    if command -v zerobit >/dev/null 2>&1; then
+        if ! zerobit theme set "$DOTFILES/config/zerobit/themes/dark-night.json" --base-dir "$ZEROBIT_HOME_DIR"; then
+            error "zb theme configuration failed."
+            LINK_FAILURE=1
+        fi
+    else
+        warning "Skipping the zb theme; install the zerobit CLI and rerun link."
+    fi
+    python3 "$DOTFILES/bin/zb-config" providers --dotfiles-root "$DOTFILES" --userdata "$zb_userdata" || zb_rc=$?
+    case "$zb_rc" in
+        0) ;;
+        2) warning "Some zb provider profiles are disabled until provisioned; see the diagnostics above." ;;
+        *) error "zb provider configuration failed."; LINK_FAILURE=1 ;;
+    esac
+    if command -v systemctl >/dev/null 2>&1 && [[ -f "$zb_unit" ]]; then
+        zb_dropin="$zb_unit.d/claude-path.conf"
+        zb_dropin_content="[Service]
+Environment=\"PATH=$HOME/.local/bin:$DOTFILES/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin\""
+        if [[ ! -f "$zb_dropin" || "$(<"$zb_dropin")" != "$zb_dropin_content" ]]; then
+            mkdir -p "${zb_dropin:h}"
+            print -r -- "$zb_dropin_content" > "$zb_dropin"
+            if systemctl --user daemon-reload && { ! systemctl --user is-active --quiet zerobitd.service || systemctl --user restart zerobitd.service }; then
+                success "Updated the zb service PATH drop-in: $zb_dropin"
+            else
+                error "Reloading zerobitd.service failed after updating $zb_dropin."
+                LINK_FAILURE=1
+            fi
+        fi
+    fi
 fi
 
 [[ "$LINK_FAILURE" -eq 0 ]] || { error "Dotfiles linking needs attention; see the diagnostics above."; exit 1 }

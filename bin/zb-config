@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+import sys
 from pathlib import Path
 import tempfile
 
@@ -41,14 +42,14 @@ def provider_profiles(root):
     home = Path.home()
     providers = {}
     incomplete = []
-    claude_binary = home / '.local/bin/claude'
     codex_binary = shutil.which('codex')
 
-    def register(instance_id, driver, label, directory, config_file, binary, unavailable=None):
+    def register(instance_id, driver, label, directory, config_file, binary, unavailable=None,
+                 binary_value=None, home_value=None):
         if instance_id in providers:
             raise ValueError(f'profile names produce a duplicate instance ID: {instance_id}')
         ready = not unavailable and config_file.is_file() and bool(binary) and os.access(binary, os.X_OK)
-        config = {'binaryPath': str(binary or 'codex'), 'homePath': str(directory),
+        config = {'binaryPath': binary_value or str(binary or 'codex'), 'homePath': home_value or str(directory),
                   'launchArgs': ''}
         if driver == 'codex':
             config.update(setupMode='existing', shadowHomePath='')
@@ -62,17 +63,18 @@ def provider_profiles(root):
     def slug(name):
         value = re.sub(r'[^a-z0-9-]', '-', name.lower()).strip('-')
         if not value:
-            raise ValueError(f'profile name cannot form a T3 instance ID: {name}')
+            raise ValueError(f'profile name cannot form a zb instance ID: {name}')
         return value
 
-    declared = read_json(root / 'config/t3code/profiles.json', {'codexHomes': {}})
+    declared = read_json(root / 'config/zerobit/profiles.json', {'codexHomes': {}})
     claude_labels = declared.get('claudeLabels', {})
     for definition in sorted((root / 'claude/profiles').glob('*/settings.json')):
         name = definition.parent.name
         directory = home / f'.claude-{name}'
         instance_id = 'claudeAgent' if name == 'personal' else f'dotfiles-claude-{slug(name)}'
         register(instance_id, 'claudeAgent', f'Claude · {claude_labels.get(name, name)}', directory,
-                 directory / 'settings.json', claude_binary)
+                 directory / 'settings.json', root / 'bin' / f'claude-{name}',
+                 binary_value=f'claude-{name}', home_value=f'~/.claude-{name}')
 
     homes = {'default': home / '.codex'}
     for name, path in declared['codexHomes'].items():
@@ -92,16 +94,32 @@ def provider_profiles(root):
                 homes[name] = directory
     for name, directory in sorted(homes.items()):
         instance_id = 'codex' if name == 'default' else f'dotfiles-codex-home-{slug(name)}'
+        launcher = root / 'bin' / f'codex-{name}'
+        if (root / 'codex/profiles' / name).is_dir() and launcher.is_file():
+            binary, values = launcher, {'binary_value': str(launcher), 'home_value': f'~/.codex-{name}'}
+        else:
+            binary, values = codex_binary, {}
         register(instance_id, 'codex', f'Codex · {name}', directory,
-                 directory / 'config.toml', codex_binary)
+                 directory / 'config.toml', binary, **values)
         for profile in sorted(directory.glob('*.config.toml')):
             profile_name = profile.name[:-len('.config.toml')]
             if not re.fullmatch(r'[A-Za-z0-9_-]+', profile_name):
                 raise ValueError(f'unsupported Codex profile name: {profile_name}')
             register(f'dotfiles-codex-profile-{slug(name)}-{slug(profile_name)}',
                      'codex', f'Codex · {name} / {profile_name}', directory,
-                     profile, codex_binary, 'Codex app-server does not support --profile; configure a separate Codex home')
+                     profile, binary, 'Codex app-server does not support --profile; configure a separate Codex home', **values)
     return providers, incomplete
+
+
+def zerobit_home():
+    if os.environ.get('ZEROBIT_HOME'):
+        return Path(os.environ['ZEROBIT_HOME']).expanduser()
+    if sys.platform == 'darwin':
+        return Path.home() / 'Library/Application Support/Zerobit Code'
+    data_home = os.environ.get('XDG_DATA_HOME', '')
+    if os.path.isabs(data_home):
+        return Path(data_home) / 'zerobit-code'
+    return Path.home() / '.local/share/zerobit-code'
 
 
 def configure_providers(args):
@@ -129,32 +147,31 @@ def configure_providers(args):
         print(f'{name}: {status}; {provider["config"]["homePath"]}')
     if current != updated:
         if args.check:
-            incomplete.append('T3 provider configuration needs reconciliation')
+            incomplete.append('zb provider configuration needs reconciliation')
         elif args.dry_run:
             print(f'Would update: {path}')
         else:
-            if path.exists():
-                fd, backup = tempfile.mkstemp(prefix=path.name + '.backup-', dir=path.parent)
-                with os.fdopen(fd, 'wb') as stream:
-                    stream.write(path.read_bytes())
-                print(f'Backup: {backup}')
             write_json(path, updated)
             print(f'Updated: {path}')
     else:
-        print('T3 provider profiles already match.')
+        print('zb provider profiles already match.')
     for message in incomplete:
         print(message)
     return 2 if incomplete else 0
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Reconcile T3 Code provider profiles. Quit T3 before running.')
+    parser = argparse.ArgumentParser(description='Reconcile Zerobit Code provider profiles. Quit Zerobit Code before running.')
     parser.add_argument('action', choices=('providers',))
-    parser.add_argument('--userdata', type=Path, default=Path.home() / '.t3/userdata')
+    parser.add_argument('--userdata', type=Path,
+                        help="userdata directory (default: Zerobit Code's, from $ZEROBIT_HOME or its platform data directory)")
     parser.add_argument('--dry-run', action='store_true')
     parser.add_argument('--check', action='store_true')
     parser.add_argument('--dotfiles-root', type=Path, default=Path(__file__).resolve().parents[1])
-    return configure_providers(parser.parse_args())
+    args = parser.parse_args()
+    if args.userdata is None:
+        args.userdata = zerobit_home() / 'userdata'
+    return configure_providers(args)
 
 
 if __name__ == '__main__':

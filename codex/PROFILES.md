@@ -28,12 +28,12 @@ The generated config is the template plus the plan library under
 trust and project trust back into `config.toml`; that lands below the marker line in the generated
 file, which the installer keeps when it regenerates the managed part above it.
 
-## GUI apps (T3 Code)
+## GUI apps (Zerobit Code)
 
 Point a GUI Codex instance at the launcher, with `~/.codex-foundry` as its home and no shadow home;
 the shadow home only exists to keep a separate `auth.json`, and Foundry has no login. When
-`~/.t3/userdata/settings.json` exists, the installer rewrites any T3 Code Codex instance whose home
-or shadow home mentions `.codex-foundry` to exactly that (`--check` reports drift). Restart T3 Code
+Zerobit Code's `userdata/settings.json` exists, the installer rewrites any Zerobit Code Codex instance whose home
+or shadow home mentions `.codex-foundry` to exactly that (`--check` reports drift). Restart Zerobit Code
 afterwards. The launcher adds `/opt/homebrew/bin` and `~/.local/bin` to `PATH` for apps that don't
 load the shell.
 

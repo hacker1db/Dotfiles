@@ -3,7 +3,7 @@ set -euo pipefail
 source "${0:A:h}/lib.zsh"
 
 THEME_FILE="$DOTFILES/config/theme/current"
-T3_THEME_JSON="$DOTFILES/config/t3code/themes/dark-night.json"
+ZB_THEME_JSON="$DOTFILES/config/zerobit/themes/dark-night.json"
 
 sed_inplace() {
     if [[ "$OSTYPE" == darwin* ]]; then sed -i '' "$@"; else sed -i "$@"; fi
@@ -71,16 +71,16 @@ apply_sketchybar() {
 }
 
 write_palette() {
-    local src="$T3_THEME_JSON"
-    [[ -f "$src" ]] || { error "T3 theme not found: $src"; return 1 }
-    command -v python3 &> /dev/null || { error "python3 is required to read the T3 theme"; return 1 }
+    local src="${1:-$ZB_THEME_JSON}"
+    [[ -f "$src" ]] || { error "zb theme not found: $src"; return 1 }
+    command -v python3 &> /dev/null || { error "python3 is required to read the zb theme"; return 1 }
     python3 -I - "$DOTFILES" "$src" <<'PY'
 import json, math, re, sys
 from pathlib import Path
 
 root, src = Path(sys.argv[1]), Path(sys.argv[2])
 theme = json.loads(src.read_text())
-rel = src.relative_to(root)
+rel = src.relative_to(root) if src.is_relative_to(root) else src
 
 def to_hex(value):
     value = value.strip()
@@ -206,7 +206,7 @@ replace_block("git/gitconfig.symlink", '[delta "dark-night"]', "\n".join([
     f'    line-numbers-left-style = "{c["toolbarBorder"]}"',
     f'    line-numbers-right-style = "{c["toolbarBorder"]}"']) + "\n")
 
-print("\n".join(f"Wrote {w}" for w in written) if written else "Theme files already match the T3 theme")
+print("\n".join(f"Wrote {w}" for w in written) if written else "Theme files already match the zb theme")
 PY
 }
 
@@ -237,13 +237,13 @@ apply_rex() {
     fi
 }
 
-apply_t3() {
-    local json="$DOTFILES/config/t3code/themes/${1}.json"
+apply_zb() {
+    local json="$DOTFILES/config/zerobit/themes/${1}.json"
     [[ -f "$json" ]] || return 0
-    if command -v t3 &> /dev/null; then
-        t3 theme set "$json" --base-dir "$HOME/.t3" && info "Applied T3 theme: $1" || warning "T3 theme apply failed"
+    if command -v zerobit &> /dev/null; then
+        zerobit theme set "$json" --base-dir "$(zerobit_home)" && info "Applied zb theme: $1" || warning "zb theme apply failed"
     else
-        warning "Skipping T3 theme; install the t3 CLI"
+        warning "Skipping the zb theme; install the zerobit CLI"
     fi
 }
 
@@ -260,7 +260,7 @@ apply_all() {
     apply_borders
     apply_hunk "$theme"
     apply_rex "$theme"
-    apply_t3 "$theme"
+    apply_zb "$theme"
     success "Theme applied: $theme"
 }
 
@@ -271,6 +271,6 @@ case "${1:-sync}" in
     current) resolve_theme ;;
     apply) shift || error "Theme name required"; apply_all "${1:?theme name}" ;;
     sync) apply_all "$(resolve_theme)" ;;
-    palette) write_palette ;;
-    *) print -u2 "Usage: theme {list|current|apply <name>|sync|palette}"; exit 1 ;;
+    palette) shift; write_palette "${1:-}" ;;
+    *) print -u2 "Usage: theme {list|current|apply <name>|sync|palette [zb-theme.json]}"; exit 1 ;;
 esac

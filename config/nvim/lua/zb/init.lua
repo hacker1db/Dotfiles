@@ -1,33 +1,21 @@
--- t3: drive T3 Code agent threads from Neovim through the `t3` CLI.
---
--- Every CLI call is async (vim.system); nothing blocks the UI. The CLI command
--- comes from opts.cmd, then $T3_CLI, then "t3". It may be a string with
--- arguments ("node ~/src/t3code/apps/server/src/bin.ts") or a list.
---
--- The last thread used per project is stored in
--- ~/.local/state/t3-cli/last-threads.json, shared with bin/t3m.
-
 local M = {}
 
 local ACTIVE = { preparing = true, queued = true, starting = true, running = true, waiting = true }
 
 M.config = {
-  cmd = nil, -- string or list; nil = $T3_CLI or "t3"
-  base_dir = nil, -- T3 data dir (exported as T3CODE_HOME); nil = $T3_BASE_DIR, else the CLI default (~/.t3)
-  -- Extra `thread start` flags (list or string); nil = $T3_START_ARGS,
-  -- e.g. "--provider claudeAgent --model claude-haiku-5-5".
+  cmd = nil,
+  base_dir = nil,
   start_args = nil,
-  messages = 20, -- messages shown by :T3Show
-  refresh_ms = 3000, -- :T3Show auto-refresh interval while a turn is active (0 = off)
+  messages = 20,
+  refresh_ms = 3000,
   timeout = 120000, -- ms per CLI call (calls with --wait are not used)
-  open_on_start = true, -- open :T3Show after :T3Start
-  show_split = "botright vsplit", -- how :T3Show opens its window; "float" for a float
-  -- Same path as bin/t3m, which honors $XDG_STATE_HOME.
-  state_file = (vim.env.XDG_STATE_HOME or vim.fn.expand("~/.local/state")) .. "/t3-cli/last-threads.json",
+  open_on_start = true,
+  show_split = "botright vsplit",
+  state_file = (vim.env.XDG_STATE_HOME or vim.fn.expand("~/.local/state")) .. "/zerobit-cli/last-threads.json",
 }
 
 local function notify(msg, level)
-  vim.notify(msg, level or vim.log.levels.INFO, { title = "T3" })
+  vim.notify(msg, level or vim.log.levels.INFO, { title = "zb" })
 end
 
 local function decode(text)
@@ -48,36 +36,38 @@ end
 
 -- Resolve the CLI command into an argv prefix.
 local function cli()
-  local argv = words(M.config.cmd or vim.env.T3_CLI)
-  if #argv == 0 then argv = { "t3" } end
+  local argv = words(M.config.cmd or vim.env.ZEROBIT_CLI)
+  if #argv == 0 then argv = { "zerobit" } end
   return argv
 end
 
--- T3 data dir, or nil for the CLI default. `--base-dir` only works after the
--- subcommand, so it is passed as T3CODE_HOME, which every CLI version reads.
 local function base_dir()
-  local dir = M.config.base_dir or vim.env.T3_BASE_DIR
+  local dir = M.config.base_dir or vim.env.ZEROBIT_BASE_DIR
   if dir == nil or dir == "" then return nil end
   return (dir:gsub("^~", vim.env.HOME))
 end
 
--- Run `t3 <args>`; cb(stdout) on success, cb(nil, err) on failure. opts.stdin, opts.cwd.
 local function run(args, opts, cb)
   opts = opts or {}
   local argv = vim.list_extend(cli(), args)
-  local home = base_dir()
+  local env = vim.fn.environ()
+  for k in pairs(env) do
+    if vim.startswith(k, "T3CODE_") then env[k] = nil end
+  end
+  env.ZEROBIT_HOME = base_dir() or env.ZEROBIT_HOME
   local ok, err = pcall(vim.system, argv, {
     text = true,
     stdin = opts.stdin,
     cwd = opts.cwd,
-    env = home and { T3CODE_HOME = home } or nil,
+    env = env,
+    clear_env = true,
     timeout = M.config.timeout,
   }, function(r)
     vim.schedule(function()
       if r.code ~= 0 then
         local msg = vim.trim(r.stderr or "")
         if msg == "" then msg = vim.trim(r.stdout or "") end
-        return cb(nil, msg ~= "" and msg or ("t3 exited " .. r.code))
+        return cb(nil, msg ~= "" and msg or ("zerobit exited " .. r.code))
       end
       cb(r.stdout or "")
     end)
@@ -91,7 +81,7 @@ local function run_json(args, opts, cb)
   run(vim.list_extend(vim.deepcopy(args), { "--json" }), opts, function(out, err)
     if not out then return cb(nil, err) end
     local data = decode(out)
-    if data == nil then return cb(nil, "could not parse t3 output: " .. vim.trim(out):sub(1, 200)) end
+    if data == nil then return cb(nil, "could not parse zerobit output: " .. vim.trim(out):sub(1, 200)) end
     cb(data)
   end)
 end
@@ -103,10 +93,6 @@ local function guard(fn)
     fn(out)
   end
 end
-
----------------------------------------------------------------------------
--- last-thread state (shared with bin/t3m)
----------------------------------------------------------------------------
 
 local function read_state()
   local f = io.open(M.config.state_file, "r")
@@ -144,7 +130,7 @@ end
 -- Directory the current buffer belongs to: its git root, else its folder, else cwd.
 local function context_dir(buf)
   buf = buf or 0
-  if vim.b[buf].t3_project_dir then return vim.b[buf].t3_project_dir end
+  if vim.b[buf].zb_project_dir then return vim.b[buf].zb_project_dir end
   local name = vim.api.nvim_buf_get_name(buf)
   local start = (name ~= "" and vim.bo[buf].buftype == "") and vim.fs.dirname(name) or vim.fn.getcwd()
   return vim.fs.root(start, ".git") or start
@@ -158,21 +144,13 @@ local function contains(root, path)
   return path == root or path:sub(1, #root + 1) == root .. "/"
 end
 
--- A project table: { id, title, workspaceRoot, key }. `key` (the real path of
--- the workspace root) indexes the last-thread state, so it is the same whether
--- the project came from `t3 project list` or the path fallback below.
 local function as_project(p)
   p.key = realpath(p.workspaceRoot)
-  -- Thread ids from another T3 home are meaningless here; keep their state apart.
   local home = base_dir()
   if home then p.key = realpath(home) .. "::" .. p.key end
   return p
 end
 
--- cb(project) for the T3 project whose workspace root holds dir (longest match).
--- CLIs without `project list` (t3 <= 0.1.9), or one that cannot read the
--- running server's database, fall back to the directory itself: thread
--- commands accept any path inside a project.
 local function resolve_project(dir, cb)
   run_json({ "project", "list" }, nil, function(projects)
     if type(projects) ~= "table" or not vim.islist(projects) then
@@ -189,7 +167,8 @@ local function resolve_project(dir, cb)
       end
     end
     if best then return cb(as_project(best.project)) end
-    vim.ui.select({ "Add " .. dir .. " as a T3 project", "Cancel" }, { prompt = "No T3 project for " .. dir }, function(_, idx)
+    local choices = { "Add " .. dir .. " as a zb project", "Cancel" }
+    vim.ui.select(choices, { prompt = "No zb project for " .. dir }, function(_, idx)
       if idx ~= 1 then return end
       run({ "project", "add", dir }, nil, guard(function()
         notify("Added project " .. dir)
@@ -209,7 +188,7 @@ local function compose(title, initial, on_submit)
   vim.bo[buf].buftype = "acwrite"
   vim.bo[buf].bufhidden = "wipe"
   vim.bo[buf].filetype = "markdown"
-  vim.api.nvim_buf_set_name(buf, ("t3-compose://%s/%d"):format(title:gsub("%s+", "-"), buf))
+  vim.api.nvim_buf_set_name(buf, ("zb-compose://%s/%d"):format(title:gsub("%s+", "-"), buf))
   if initial and initial ~= "" then
     vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(initial, "\n"))
   end
@@ -264,11 +243,9 @@ local function selection_block(line1, line2)
   return ("%s\n```%s\n%s\n```"):format(where, vim.bo.filetype, table.concat(lines, "\n"))
 end
 
--- Read a command's range into cmd.t3_block now, before any async CLI call or
--- picker can change the current buffer.
 local function capture(cmd)
-  if cmd and cmd.range and cmd.range > 0 and not cmd.t3_block then
-    cmd.t3_block = selection_block(cmd.line1, cmd.line2)
+  if cmd and cmd.range and cmd.range > 0 and not cmd.zb_block then
+    cmd.zb_block = selection_block(cmd.line1, cmd.line2)
   end
   return cmd
 end
@@ -277,7 +254,7 @@ end
 -- typed instruction; otherwise opens the compose float.
 local function get_message(title, cmd, cb)
   if cmd and cmd.args and cmd.args ~= "" then return cb(cmd.args) end
-  local block = cmd and cmd.t3_block
+  local block = cmd and cmd.zb_block
   compose(title, block and ("\n\n" .. block) or nil, cb)
 end
 
@@ -302,7 +279,7 @@ local function pick_thread(project, cb)
     end
     threads = ordered
     vim.ui.select(threads, {
-      prompt = "T3 thread · " .. project.title,
+      prompt = "zb thread · " .. project.title,
       format_item = function(t) return thread_label(t, last) end,
     }, function(t)
       if t then
@@ -331,9 +308,9 @@ function M.start(cmd)
   local dir = context_dir()
   resolve_project(dir, function(project)
     local function launch(extra)
-      get_message("T3 start · " .. project.title, cmd, function(msg)
+      get_message("zb start · " .. project.title, cmd, function(msg)
         local args = { "thread", "start" }
-        vim.list_extend(args, words(M.config.start_args or vim.env.T3_START_ARGS))
+        vim.list_extend(args, words(M.config.start_args or vim.env.ZB_START_ARGS))
         vim.list_extend(args, extra or {})
         vim.list_extend(args, { project.id, "-" }) -- run_json adds --json; a second one is rejected
         notify("Starting thread in " .. project.title .. "…")
@@ -345,7 +322,6 @@ function M.start(cmd)
       end)
     end
     if not (cmd and cmd.bang) then return launch() end
-    -- :T3Start! asks for a worktree base ref and branch.
     vim.ui.input({ prompt = "Worktree base ref: ", default = "main" }, function(base)
       if not base or base == "" then return end
       vim.ui.input({ prompt = "New branch (empty = auto): " }, function(branch)
@@ -359,7 +335,7 @@ end
 
 local function deliver(thread_id, project, mode, cmd)
   local verb = mode == "steer" and "steer" or "send"
-  get_message(("T3 %s · %s"):format(verb, thread_id), cmd, function(msg)
+  get_message(("zb %s · %s"):format(verb, thread_id), cmd, function(msg)
     -- queue is the CLI default; leaving --mode off keeps older CLIs working.
     local args
     if mode == "steer" then
@@ -417,7 +393,8 @@ local function render(view, data)
     lines[#lines + 1] = ("branch `%s`  %s"):format(t.branch or "(none)", t.worktreePath)
   end
   if (t.pendingRequestCount or 0) > 0 then
-    lines[#lines + 1] = ("> ⚠ waiting for %d answer(s) — answer in the T3 app or `t3`"):format(t.pendingRequestCount)
+    lines[#lines + 1] = ("> ⚠ waiting for %d answer(s) — answer in the Zerobit Code app or `zerobit`")
+      :format(t.pendingRequestCount)
   end
   lines[#lines + 1] = ""
   lines[#lines + 1] = "<!-- r refresh · a auto-refresh · s send · S steer · x stop · q close -->"
@@ -511,20 +488,20 @@ function M.show(thread_id, project)
     vim.bo[buf].swapfile = false
     vim.bo[buf].filetype = "markdown"
     vim.bo[buf].modifiable = false
-    pcall(vim.api.nvim_buf_set_name, buf, "t3://" .. thread_id)
+    pcall(vim.api.nvim_buf_set_name, buf, "zerobit://" .. thread_id)
     view = { buf = buf, project = project, auto = "active" }
     views[thread_id] = view
-    if project then vim.b[buf].t3_project_dir = project.workspaceRoot end
+    if project then vim.b[buf].zb_project_dir = project.workspaceRoot end
     local o = { buffer = buf, nowait = true }
     local function map(lhs, fn, desc) vim.keymap.set("n", lhs, fn, vim.tbl_extend("force", o, { desc = desc })) end
-    map("r", function() view.silent = false; fetch(view, thread_id) end, "T3 refresh")
+    map("r", function() view.silent = false; fetch(view, thread_id) end, "zb: refresh")
     map("a", function()
       view.auto = ({ active = "on", on = "off", off = "active" })[view.auto]
       notify("Auto-refresh: " .. ({ active = "while running", on = "always", off = "off" })[view.auto])
-    end, "T3 cycle auto-refresh")
-    map("s", function() deliver(thread_id, view.project, "queue") end, "T3 send")
-    map("S", function() deliver(thread_id, view.project, "steer") end, "T3 steer")
-    map("x", function() stop_thread(thread_id) end, "T3 stop")
+    end, "zb: cycle auto-refresh")
+    map("s", function() deliver(thread_id, view.project, "queue") end, "zb: send")
+    map("S", function() deliver(thread_id, view.project, "steer") end, "zb: steer")
+    map("x", function() stop_thread(thread_id) end, "zb: stop")
     map("q", "<cmd>close<cr>", "Close")
     vim.api.nvim_create_autocmd("BufWipeout", {
       buffer = buf,
@@ -571,12 +548,11 @@ end
 function M.threads(cmd)
   local function browse(project) pick_thread(project, thread_actions) end
   if not (cmd and cmd.bang) then return resolve_project(context_dir(), browse) end
-  -- :T3Threads! picks the project first.
   run_json({ "project", "list" }, nil, guard(function(projects)
     projects = vim.tbl_filter(function(p) return p.deletedAt == nil and p.archivedAt == nil end, projects)
     for _, p in ipairs(projects) do as_project(p) end
     vim.ui.select(projects, {
-      prompt = "T3 project",
+      prompt = "zb project",
       format_item = function(p) return ("%s  %s"):format(p.title, vim.fn.fnamemodify(p.workspaceRoot, ":~")) end,
     }, function(p) if p then browse(p) end end)
   end))
@@ -594,7 +570,7 @@ end
 local function providers_menu(project)
   run_json({ "project", "providers", project.id }, nil, guard(function(rows)
     vim.ui.select(rows, {
-      prompt = "T3 providers · " .. project.title .. " (pick one to change)",
+      prompt = "zb providers · " .. project.title .. " (pick one to change)",
       format_item = provider_label,
     }, function(row)
       if not row then return end
@@ -618,7 +594,6 @@ end
 function M.providers(cmd)
   resolve_project(context_dir(), function(project)
     if cmd and cmd.args ~= "" then
-      -- :T3Providers --allow codex --deny claudeAgent ...
       local args = vim.list_extend({ "project", "providers", project.id }, cmd.fargs)
       return run(args, nil, guard(function(out) notify(vim.trim(out)) end))
     end
@@ -633,15 +608,15 @@ end
 function M.setup(opts)
   M.config = vim.tbl_deep_extend("force", M.config, opts or {})
   local cmd = vim.api.nvim_create_user_command
-  cmd("T3Start", M.start, { nargs = "*", range = true, bang = true, desc = "T3: start a thread (! = in a new worktree)" })
-  cmd("T3Send", function(c) M.send(c, "queue") end, { nargs = "*", range = true, bang = true, desc = "T3: send to last thread (! = pick)" })
-  cmd("T3Steer", M.steer, { nargs = "*", range = true, bang = true, desc = "T3: steer last thread (! = pick)" })
-  cmd("T3Stop", M.stop, { bang = true, desc = "T3: stop last thread (! = pick)" })
-  cmd("T3Show", M.show_cmd, { nargs = "?", bang = true, desc = "T3: show transcript of last thread (! = pick)" })
-  cmd("T3Threads", M.threads, { bang = true, desc = "T3: browse project threads (! = pick project)" })
-  cmd("T3Providers", M.providers, {
+  cmd("ZbStart", M.start, { nargs = "*", range = true, bang = true, desc = "zb: start a thread (! = in a new worktree)" })
+  cmd("ZbSend", function(c) M.send(c, "queue") end, { nargs = "*", range = true, bang = true, desc = "zb: send to last thread (! = pick)" })
+  cmd("ZbSteer", M.steer, { nargs = "*", range = true, bang = true, desc = "zb: steer last thread (! = pick)" })
+  cmd("ZbStop", M.stop, { bang = true, desc = "zb: stop last thread (! = pick)" })
+  cmd("ZbShow", M.show_cmd, { nargs = "?", bang = true, desc = "zb: show transcript of last thread (! = pick)" })
+  cmd("ZbThreads", M.threads, { bang = true, desc = "zb: browse project threads (! = pick project)" })
+  cmd("ZbProviders", M.providers, {
     nargs = "*",
-    desc = "T3: view/set project provider instances",
+    desc = "zb: view/set project provider instances",
     complete = function() return { "--allow", "--deny", "--inherit", "--only" } end,
   })
 end
