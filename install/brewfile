@@ -60,7 +60,6 @@ brew "nicknisi/formulae/fleet"
 brew "fnm"
 brew "fswatch"
 brew "fzf"
-brew "ggshield" unless %w[betterleaks none].include?(`git config --includes --global --get dotfiles.secretScanner 2>/dev/null`.strip)
 brew "gh"
 brew "git"
 # Syntax-highlighting pager for git and diff output

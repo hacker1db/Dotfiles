@@ -60,7 +60,7 @@ The global branch rules apply. Never edit or commit in the `main` worktree.
 
 ### Security
 
-- Never commit, log, or expose secrets, API keys, or credentials. The betterleaks pre-commit hook blocks them, and CI runs a betterleaks scan.
+- Never commit, log, or expose secrets, API keys, or credentials. CI runs a betterleaks scan; local secret-scan hooks are set up per machine and per repository, not by these dotfiles.
 - Never write SSH key files to disk, including public keys for `IdentityFile` pinning. The password manager's SSH agent serves every key, including the Git signing key set in `~/.gitconfig-local`. Fix key selection there, not with files in `~/.ssh`.
 - GitHub remotes use SSH with Git's defaults. Do not add URL rewrites (`insteadOf`, `pushInsteadOf`) or credential helpers to the tracked gitconfig; machine-specific transport settings belong in untracked config.
 - Zsh runs `compinit -C`, which skips the check for insecure completion directories. Add completion paths only from directories the user owns.
