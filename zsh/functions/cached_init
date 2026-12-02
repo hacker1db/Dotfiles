@@ -2,12 +2,21 @@ local name=$1 bin=$2
 shift 2
 [[ $bin == /* ]] || bin=${commands[$bin]}
 [[ -n $bin && -x $bin ]] || return 1
-local cache="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/init/$name.zsh"
+local dir=${XDG_CACHE_HOME:-$HOME/.cache}
+[[ $dir == /* ]] || dir=$HOME/.cache
+dir+=/zsh/init
+local cache="$dir/$name.zsh" tmp="$dir/.$name.zsh.$$"
 local stamp="# ${bin:A}" first out
-[[ -r $cache ]] && read -r first < "$cache"
+if [[ -d $dir ]]; then
+    [[ -O $dir && ! -L $dir ]] || return 1
+    [[ -f $cache && -O $cache && ! -L $cache ]] && read -r first < "$cache"
+fi
 if [[ $first != "$stamp" || ${bin:A} -nt $cache ]]; then
     out="$("$@" 2>/dev/null)" && [[ -n $out ]] || return 1
-    mkdir -p "${cache:h}"
-    print -r -- "$stamp"$'\n'"$out" >| "$cache"
+    mkdir -p -m 700 "$dir" && [[ -O $dir && ! -L $dir ]] || return 1
+    if ! { print -r -- "$stamp"$'\n'"$out" >| "$tmp" && mv -f "$tmp" "$cache" }; then
+        rm -f "$tmp"
+        return 1
+    fi
 fi
 REPLY=$cache

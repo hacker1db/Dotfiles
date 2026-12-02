@@ -86,12 +86,14 @@ typeset -A plugins
 zfetch Aloxaf/fzf-tab "" "" 24105b15714bfec37989ed5c5b6e60f572253019
 
 if command -v fnm &> /dev/null; then
-    if cached_init fnm-env fnm zsh -c 'fnm env --shell zsh | grep -v -e fnm_multishells -e FNM_MULTISHELL_PATH -e "^rehash$"'; then
+    if cached_init fnm-defaults fnm zsh -c 'fnm env --shell zsh | sed -nE "/FNM_MULTISHELL_PATH/d; s/^export (FNM_[A-Z_]+)=(.*)$/: \${\1:=\2}; export \1/p"'; then
         source "$REPLY"
         [[ -n $FNM_MULTISHELL_PATH ]] || path=("$FNM_DIR/aliases/default/bin" $path)
     fi
+    typeset -g _fnm_shell_env=
     _fnm_ensure_env() {
-        [[ -n $FNM_MULTISHELL_PATH ]] || eval "$(command fnm env --shell zsh)"
+        [[ -n $_fnm_shell_env ]] && return
+        eval "$(command fnm env --shell zsh)" && _fnm_shell_env=1
     }
     fnm() {
         _fnm_ensure_env

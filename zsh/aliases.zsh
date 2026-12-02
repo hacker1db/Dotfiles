@@ -19,7 +19,7 @@ alias .....="cd ../../../.."
 alias cat='bat'
 alias bathelp='bat --plain --language=help'
 alias tf="terraform"
-alias oc="opencode"
+(( $+commands[oc] )) || alias oc="opencode"
 alias p="pnpm"
 alias pn="pnpm"
 alias pna="pnpm audit"
