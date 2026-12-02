@@ -1,12 +1,9 @@
--- leader key ; (was space previously)
 vim.g.mapleader = ";"
 local keymap = vim.keymap -- for conciseness local opts = { noremap = true, silent = true }
 ---------------------
 -- General Keymaps
 ---------------------
--- make quitting stuff easier map command Wq to :wq
 vim.cmd("command! Wq wq!")
--- save all buffers and quit neovim
 keymap.set("n", "<leader>qa", ":wa<CR>:qa<CR>", { desc = "Save all buffers and quit" })
 -- indentation carry
 keymap.set("v", "<leader>[", "<gv", { desc = "indent selection left" })
@@ -14,13 +11,12 @@ keymap.set("v", "<leader>]", ">gv", { desc = "indent selection right" })
 
 -- use jk to exit insert mode
 keymap.set("i", "jk", "<ESC>", { desc = "exit insert mode with jk" })
-keymap.set("n", "<leader>q", ":q!<CR>", { desc = "quit" }) -- quit
+keymap.set("n", "<leader>q", ":q!<CR>", { desc = "quit" })
 
 -- clear search highlights
 keymap.set("n", "<space>", ":nohl<CR>", { desc = "Clear search highlights" })
 
 -- window management
--- nvim-tree
 
 keymap.set("n", "<leader>\\", "<C-w>v", { desc = "split virtically" })
 keymap.set("n", "<leader>-", "<C-w>s", { desc = "split horizontally" })
@@ -37,24 +33,22 @@ keymap.set("n", "<leader>cf", ":lua vim.lsp.buf.format()<CR>", { desc = "Format 
 keymap.set("n", "<leader>s", ":so<CR>", { desc = "Source file" })
 keymap.set("n", "<leader>yf", ':let @+=expand("<cfile>:p")<CR>', { desc = "Yank file path under cursor" })
 
--- window management buffers
-keymap.set("n", "bn", "<cmd>bn<CR>", { desc = "Go to next buffer" }) -- go to next buffer
-keymap.set("n", "bp", "<cmd>bp<CR>", { desc = "Go to previous buffer" }) -- go to previous buffer
+keymap.set("n", "bn", "<cmd>bn<CR>", { desc = "Go to next buffer" })
+keymap.set("n", "bp", "<cmd>bp<CR>", { desc = "Go to previous buffer" })
 ----------------------
 -- Plugin Keybinds
 ----------------------
 
 -- gopher
 -- json tags
-keymap.set("n", "<leader>gtj", ":GoTagAdd json<CR>", { desc = "gopher generate json tags" }) -- generate tags for json
+keymap.set("n", "<leader>gtj", ":GoTagAdd json<CR>", { desc = "gopher generate json tags" })
 -- yaml tags
-keymap.set("n", "<leader>gty", ":GoTagAdd yaml<CR>", { desc = "gopher generate json tags" }) -- generate tags for yaml
+keymap.set("n", "<leader>gty", ":GoTagAdd yaml<CR>", { desc = "gopher generate json tags" })
 -- gopher tests and iferr
 keymap.set("n", "<leader>gt", ":GoTestsAll<CR>") -- generate tests for current file
 keymap.set("n", "<leader>gi", ":GoIfErr<CR>") -- generate if err check for current file
 keymap.set("n", "<leader>ee", "<cmd>GoIfErr<cr>", { silent = true, noremap = true })
 
--- telescope git commands (keep telescope for git, mini.pick doesn't have built-in git support)
 keymap.set("n", "<leader>gc", "<cmd>Telescope git_commits<cr>", { desc = "Telescope git commit search" })
 keymap.set("n", "<leader>gfc", "<cmd>Telescope git_bcommits<cr>", { desc = "Telescope show current commits from file" })
 keymap.set("n", "<leader>gb", "<cmd>Telescope git_branches<cr>", { desc = "Telescope show branches" })
@@ -67,10 +61,8 @@ keymap.set("n", "<leader>rs", ":LspRestart<CR>") -- mapping to restart lsp if ne
 keymap.set("n", "<leader>mp", ":MarkdownPreview<CR>")
 keymap.set("n", "<leader>mps", ":MarkdownPreviewStop<CR>")
 
--- undotree
 keymap.set("n", "<leader>u", ":UndotreeToggle<CR>", { desc = "Toggle Undotree" })
 
--- gitsigns
 keymap.set("n", "<leader>gd", function()
     require("gitsigns").diffthis()
 end, { desc = "Git diff this" })
@@ -78,16 +70,12 @@ keymap.set("n", "<leader>gD", function()
     require("gitsigns").diffthis("~")
 end, { desc = "Git diff this ~" })
 
--- mini.diff
 keymap.set("n", "<leader>go", function()
     require("mini.diff").toggle_overlay()
 end, { desc = "Toggle git overlay (mini.diff)" })
--- Git Stuff
 keymap.set("n", "<leader>gp", ":Gitsigns preview_hunk<CR>", {})
 keymap.set("n", "<leader>gB", ":Gitsigns toggle_current_line_blame<CR>", { desc = "Toggle git blame" })
 
--- Snacks explorer
--- Toggle logic: if an explorer buffer is visible, close it; otherwise open/reveal
 keymap.set("n", "<leader>bp", "<Cmd>BufferLineTogglePin<CR>", { desc = "Toggle Pin" })
 keymap.set("n", "<leader>bP", "<Cmd>BufferLineGroupClose ungrouped<CR>", { desc = "Delete Non-Pinned Buffers" })
 keymap.set("n", "<leader>br", "<Cmd>BufferLineCloseRight<CR>", { desc = "Delete Buffers to the Right" })
@@ -99,27 +87,21 @@ keymap.set("n", "]b", "<cmd>BufferLineCycleNext<cr>", { desc = "Next Buffer" })
 keymap.set("n", "[B", "<cmd>BufferLineMovePrev<cr>", { desc = "Move buffer prev" })
 keymap.set("n", "]B", "<cmd>BufferLineMoveNext<cr>", { desc = "Move buffer next" })
 
--- lsp config keymaps
 vim.api.nvim_create_autocmd("LspAttach", {
     group = vim.api.nvim_create_augroup("UserLspConfig", {}),
     callback = function(ev)
-        -- Buffer local mappings.
-        -- See `:help vim.lsp.*` for documentation on any of the below functions
         local opts = { buffer = ev.buf, silent = true }
 
-        -- set keybinds (gr, gd, gi, gy handled by snacks.lua; ca, rn, K handled by lspsaga)
         opts.desc = "Go to declaration"
-        keymap.set("n", "gD", vim.lsp.buf.declaration, opts) -- go to declaration
+        keymap.set("n", "gD", vim.lsp.buf.declaration, opts)
 
         opts.desc = "Show buffer diagnostics"
-        keymap.set("n", "<leader>D", "<cmd>Telescope diagnostics bufnr=0<CR>", opts) -- show  diagnostics for file
+        keymap.set("n", "<leader>D", "<cmd>Telescope diagnostics bufnr=0<CR>", opts)
 
         opts.desc = "Show line diagnostics"
         keymap.set("n", "<leader>d", vim.diagnostic.open_float, opts) -- show diagnostics for line
 
-        -- [d / ]d handled by lspsaga diagnostic_jump_prev/next
-
         opts.desc = "Restart LSP"
-        keymap.set("n", "<leader>rs", ":LspRestart<CR>", opts) -- mapping to restart lsp if necessary
+        keymap.set("n", "<leader>rs", ":LspRestart<CR>", opts)
     end,
 })

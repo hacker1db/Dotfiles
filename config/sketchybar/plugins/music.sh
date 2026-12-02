@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# Now-playing chip: album art rendered inside the chip (as the icon's
-# background image) + "Title - Artist". Hidden when silent, dimmed when paused.
-# Polls system Now Playing every 5s through nowplaying-cli because the native
-# media_change event does not fire on this unsigned build. Metadata and artwork
-# come from one snapshot; bin/album-art caches the normalized image.
-# Clicks: left = play/pause, right = next track (music_click.sh).
 
 source "$CONFIG_DIR/colors.sh"
 
@@ -12,7 +6,6 @@ NP=$("$CONFIG_DIR/../../bin/current-song" --json 2>/dev/null)
 SONG=$(jq -r '.song // empty' <<<"$NP" 2>/dev/null)
 STATE=$(jq -r '.state // empty' <<<"$NP" 2>/dev/null)
 
-# Hide only when no player is open with a track; paused stays, dimmed.
 if [ -z "$SONG" ]; then
   sketchybar --set "$NAME" drawing=off
   exit 0

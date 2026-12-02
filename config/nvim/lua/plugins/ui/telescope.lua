@@ -42,7 +42,6 @@ return {
                 },
             },
         })
-        -- See `:help telescope.builtin`
         telescope.load_extension("fzf")
         telescope.load_extension("ui-select")
     end,

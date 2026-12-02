@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Claude account rate-limit pill. Data is PUSHED by bin/claude-statusline,
-# which tees the rate_limits stdin field to ~/.cache/claude-usage.json and
-# fires claude_usage_update. Hidden below 70% of the 5h window or when the
-# cache is stale (>30min = no active Claude session feeding it).
-# Phosphor: the chip's edge lights in the severity hue.
 
 source "$CONFIG_DIR/colors.sh"
 

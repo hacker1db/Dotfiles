@@ -1,0 +1,13 @@
+local name=$1 bin=$2
+shift 2
+[[ $bin == /* ]] || bin=${commands[$bin]}
+[[ -n $bin && -x $bin ]] || return 1
+local cache="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/init/$name.zsh"
+local stamp="# ${bin:A}" first out
+[[ -r $cache ]] && read -r first < "$cache"
+if [[ $first != "$stamp" || ${bin:A} -nt $cache ]]; then
+    out="$("$@" 2>/dev/null)" && [[ -n $out ]] || return 1
+    mkdir -p "${cache:h}"
+    print -r -- "$stamp"$'\n'"$out" >| "$cache"
+fi
+REPLY=$cache

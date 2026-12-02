@@ -6,14 +6,13 @@
 #   caido-thick status           show current hosts entries and redirect rules
 #
 # Based on https://docs.caido.io/app/tutorials/invisible_proxy.html
-# Start Caido with the `caido` alias (proxy on $CAIDO_PROXY_PORT, invisible mode).
 emulate -L zsh
 setopt err_return no_unset pipe_fail
 
 port="${CAIDO_PROXY_PORT:-8082}"
 marker="# caido-thick"
 hosts=/etc/hosts
-anchor="com.apple/caido-thick"   # macOS pf.conf already loads com.apple/* rdr anchors
+anchor="com.apple/caido-thick"
 
 die() { print -u2 -- "caido-thick: $*"; return 1; }
 
@@ -26,7 +25,6 @@ flush_dns() {
 }
 
 resolve() {
-    # Real IPv4 address, skipping any loopback entry we may have already added.
     local ip
     if (( $+commands[dig] )); then
         ip="$(dig +short A "$1" | grep -E '^[0-9.]+$' | grep -v '^127\.' | head -1)"
@@ -41,7 +39,7 @@ redirect_up() {
     if [[ $OSTYPE == darwin* ]]; then
         printf 'rdr pass on lo0 inet proto tcp from any to 127.0.0.1 port %s -> 127.0.0.1 port %s\n' 80 "$port" 443 "$port" \
             | sudo pfctl -q -a "$anchor" -f -
-        sudo pfctl -q -e 2>/dev/null || true   # already enabled is fine
+        sudo pfctl -q -e 2>/dev/null || true
     else
         local p
         for p in 80 443; do

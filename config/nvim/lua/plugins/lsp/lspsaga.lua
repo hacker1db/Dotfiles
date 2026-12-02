@@ -35,8 +35,7 @@ return {
             "<leader>cr",
             function()
                 local line = vim.api.nvim_get_current_line()
-                local col = vim.api.nvim_win_get_cursor(0)[2] + 1 -- 1-indexed
-                -- Check if cursor is inside a [[wiki link]]
+                local col = vim.api.nvim_win_get_cursor(0)[2] + 1
                 local pos = 1
                 while true do
                     local s, e = line:find("%[%[(.-)%]%]", pos)
@@ -46,7 +45,6 @@ return {
                         vim.ui.input({ prompt = "Rename note: ", default = link_name }, function(new_name)
                             if not new_name or new_name == "" or new_name == link_name then return end
                             local vault = vim.fn.expand("~/notes/SecondBrain")
-                            -- Use vim.fn.globpath to find the file (handles spaces safely, no shell)
                             local matches = vim.fn.globpath(vault, "**/" .. link_name .. ".md", false, true)
                             if #matches == 0 then
                                 vim.notify("File not found: " .. link_name .. ".md", vim.log.levels.ERROR)
@@ -59,7 +57,6 @@ return {
                                 vim.notify("Rename failed: " .. tostring(err), vim.log.levels.ERROR)
                                 return
                             end
-                            -- Update all references across the vault using rg + sed
                             local esc_vault = vim.fn.shellescape(vault)
                             local updated = 0
                             for _, pat in ipairs({

@@ -74,7 +74,7 @@ Exit codes: 0 means ready, 1 means a hard error (credentials, `.localrc` layout,
 
 ## Layers
 
-- `settings.base.json`: shared plugins, `enabledMcpjsonServers` (1password, playwright from `~/.mcp.json`), `permissions.defaultMode: auto`, deny rules, statusline.
+- `settings.base.json`: shared plugins, `enabledMcpjsonServers` (playwright from `~/.mcp.json`), `permissions.defaultMode: auto`, deny rules, statusline.
 - `profiles/personal/settings.json`: personal-only plugins (vercel, todoist).
 - `profiles/subscription/settings.json`: settings for the work subscription only.
 - `profiles/foundry/settings.json`: Foundry provider and deployment model defaults. Uses `opus` (the configured Opus 4.8 deployment) for auto mode compatibility; `opusplan` would select the unsupported Sonnet 4.6 deployment during execution.

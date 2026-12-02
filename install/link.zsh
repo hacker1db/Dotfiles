@@ -44,9 +44,6 @@ for destination in "${instruction_destinations[@]}"; do
 done
 
 title "Merging Antigravity settings"
-# agy rewrites settings.json (trusted workspaces, model, /config changes), so
-# merge the tracked keys into each machine-owned file instead of linking it.
-# Tracked permission rules are added to local ones, never replacing them.
 typeset agy_settings="$DOTFILES/antigravity/antigravity-settings.json" agy_merged
 if ! command -v jq >/dev/null 2>&1; then
     warning "jq not found; skipping Antigravity settings"
@@ -96,8 +93,11 @@ title "Linking agent hooks"
 typeset -A agent_hooks=(
     "$DOTFILES/codex/hooks.json" "$HOME/.codex/hooks.json"
     "$DOTFILES/copilot/hooks/rtk-rewrite.json" "$HOME/.copilot/hooks/rtk-rewrite.json"
-    "$DOTFILES/copilot/hooks/secret-scan.json" "$HOME/.copilot/hooks/secret-scan.json"
 )
+if [[ -L "$HOME/.copilot/hooks/secret-scan.json" && "$(readlink "$HOME/.copilot/hooks/secret-scan.json")" == */copilot/hooks/secret-scan.json ]]; then
+    rm "$HOME/.copilot/hooks/secret-scan.json"
+    print "Removed retired hook link: $HOME/.copilot/hooks/secret-scan.json"
+fi
 typeset hook_src
 for hook_src destination in "${(@kv)agent_hooks}"; do
     if [[ -L "$destination" && "$(readlink "$destination")" == "$hook_src" ]]; then
@@ -267,6 +267,20 @@ else
         printf '\n[sandbox_workspace_write]\nwritable_roots = ["%s"]\n' "$PLAN_ROOT" >> "$CODEX_CONFIG"
         print "Added the plan library to writable_roots in $CODEX_CONFIG"
     fi
+fi
+
+title "Enabling Codex Vim mode"
+if [[ -L "$CODEX_CONFIG" ]]; then
+    warning "Set tui.vim_mode_default = true in the source of $CODEX_CONFIG"
+elif ! command -v yq >/dev/null; then
+    warning "yq is required to set tui.vim_mode_default in $CODEX_CONFIG"
+elif [[ "$(yq -p toml -o yaml '.tui.vim_mode_default == true' "$CODEX_CONFIG")" == true ]]; then
+    print "Vim mode is already the default in $CODEX_CONFIG"
+elif yq -p toml -o toml -i '.tui.vim_mode_default = true' "$CODEX_CONFIG"; then
+    print "Enabled Vim mode by default in $CODEX_CONFIG"
+else
+    warning "Could not set tui.vim_mode_default in $CODEX_CONFIG"
+    LINK_FAILURE=1
 fi
 
 title "Installing the Go plan CLI"

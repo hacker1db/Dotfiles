@@ -72,7 +72,6 @@ return {
             end,
 
             on_highlights = function(hl, _)
-                -- Heading backgrounds (from shared palette)
                 for i, pair in ipairs({
                     { "linkarzu_color04", "linkarzu_color18" },
                     { "linkarzu_color02", "linkarzu_color19" },
@@ -88,16 +87,13 @@ return {
                     hl["@markup.heading." .. i .. ".markdown"] = { fg = fg, bg = bg, bold = true }
                 end
 
-                -- Render-markdown
                 hl.RenderMarkdownCode = { bg = c["linkarzu_color07"] }
                 hl.RenderMarkdownCodeInline = { fg = c["linkarzu_color16"], bg = c["linkarzu_color25"] }
                 hl.RenderMarkdownQuote = { fg = c["linkarzu_color12"] }
 
-                -- Markup
                 hl["@markup.strong"] = { fg = c["linkarzu_color24"], bold = true }
                 hl["@markup.raw.markdown_inline"] = { fg = c["linkarzu_color16"] }
 
-                -- Diagnostics
                 hl.DiagnosticError = { fg = c["linkarzu_color11"] }
                 hl.DiagnosticWarn = { fg = c["linkarzu_color12"] }
                 hl.DiagnosticInfo = { fg = c["linkarzu_color03"] }
@@ -109,16 +105,13 @@ return {
                 hl.DiagnosticUnderlineHint = { sp = c["linkarzu_color02"], undercurl = true }
                 hl.DiagnosticUnderlineOk = { sp = c["linkarzu_color04"], undercurl = true }
 
-                -- Spell
                 hl.SpellBad = { sp = c["linkarzu_color11"], undercurl = true, bold = true, italic = true }
                 hl.SpellCap = { sp = c["linkarzu_color12"], undercurl = true, bold = true, italic = true }
                 hl.SpellLocal = { sp = c["linkarzu_color12"], undercurl = true, bold = true, italic = true }
                 hl.SpellRare = { sp = c["linkarzu_color04"], undercurl = true, bold = true, italic = true }
 
-                -- Transparent folded lines
                 hl.Folded = { bg = "NONE" }
 
-                -- Theme from ~/.config/theme/current with a generated palette (dark-night)
                 if t3 then
                     hl.Visual = { bg = t3.terminalSelection }
                     hl.Search = { fg = t3.searchMatchForeground, bg = t3.searchMatchBackground }
@@ -136,7 +129,6 @@ return {
         })
         vim.cmd.colorscheme("eldritch")
 
-        -- Apply additional highlights after colorscheme loads
         require("core.highlights")
     end,
 }

@@ -13,7 +13,7 @@ local formatters = {
     go              = { "goimports", "gofmt" },
     lua             = { "stylua" },
     python          = { "isort", "black" },
-    cs              = { "csharpier" }, -- or { "dotnet_format" }
+    cs              = { "csharpier" },
 }
 
 return {

@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Normalize system Now Playing artwork for the SketchyBar music chip.
-# Usage: current-song --json | album-art
-# Prints a cached 48px PNG path, or exits 1 when artwork is unavailable.
 set -euo pipefail
 
 ART=$(jq -er '.artwork | select(type == "string" and length > 0)')

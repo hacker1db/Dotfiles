@@ -3,15 +3,6 @@ return {
     version = false,
     config = function()
         require("mini.bracketed").setup({
-            -- First-level elements are tables describing behavior of a target:
-            --
-            -- - <suffix> - single character suffix. Used after `[` / `]` in mappings.
-            --   For example, with `b` creates `[B`, `[b`, `]b`, `]B` mappings.
-            --   Supply empty string `''` to not create mappings.
-            --
-            -- - <options> - table overriding target options.
-            --
-            -- See `:h MiniBracketed.config` for more info.
 
             buffer     = { suffix = 'b', options = {} },
             comment    = { suffix = 'c', options = {} },

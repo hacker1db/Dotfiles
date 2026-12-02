@@ -44,7 +44,7 @@ The full toolset, SDKs, caches, and wordlists need substantial disk space. Check
 | `config/nvim/lua/plugins/extra/obsidian.lua:174` | `jobstart({ "open", url })` | Use `vim.ui.open(url)`. |
 | `config/tmux/themes/tmuxlayout.conf:21` | `osascript` "now playing" segment | Show it only on macOS. |
 | `config/ghostty/config:9` | `macos-titlebar-style` | Ghostty ignores it on Linux, so no change is needed. |
-| `bin/login-shell` | Uses `reattach-to-user-namespace`, but falls back to `exec "$shell" -l` | Works on Linux with this branch's fix. |
+| `bin/login-shell` | Runs `exec "${SHELL:-/bin/zsh}" -l` | Works on Linux. |
 
 ## Linux gaps (no equivalent yet)
 

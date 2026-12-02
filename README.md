@@ -62,6 +62,8 @@ Homebrew 7 asks for confirmation before installing or upgrading packages. `HOMEB
 
 `DOTFILES_NONINTERACTIVE=1 ./install.sh link` suppresses the Git identity and signing-key prompts; it does not suppress every authentication prompt.
 
+The link step enables Vim mode for the personal and Foundry Codex CLI composers. The linked Zsh environment defaults `VISUAL` to Neovim for the Codex `Ctrl+G` prompt editor and honors an existing `VISUAL`.
+
 ### Homebrew tools
 
 `install/brewfile` is the source of truth for Homebrew formulas, casks, taps, and Mac App Store apps. `./install.sh tools` uses Bundle directly:
@@ -99,6 +101,7 @@ Full installation currently requires resolving the Linux gaps in [Linux compatib
 - Starship supplies the prompt; zoxide provides `cd`; eza provides `l` and `ll`.
 - `r!` and `reload!` source `~/.zshrc` in the current shell. If a Homebrew upgrade removed that shell's module directory, `.zshrc` starts fresh Zsh to restore completion support.
 - fzf-tab uses zfetch; completion includes kubectl, 1Password, sesh, and skillctl. fnm selects Node versions when entering directories with Node project markers.
+- Startup avoids running external tools: `cached_init` stores the output of `brew shellenv`, starship, zoxide, wt, fnm, and the completion generators in `~/.cache/zsh/init/` and regenerates a file when its tool's binary changes. pyenv initializes on first `pyenv` call, fnm creates its per-shell multishell on first `fnm` call or Node project directory, and nvm is not loaded. Run `rm -rf ~/.cache/zsh/init` to force regeneration.
 - Plan completion uses native Zsh output when supported and falls back to Bash completion through the initialized `bashcompinit` for older CLI installations.
 - `daily` opens a dated SecondBrain note, `yy` changes directory through Yazi, `ts` and Alt+s select sesh sessions, and `gh-rate-limit` inspects GitHub limits.
 - Ghostty uses `config/ghostty/config`: JetBrains Mono italic at 14pt, 87% opacity, blur, the Eldritch theme, and clipboard copy-on-select. The old WezTerm configuration has been removed.
@@ -188,7 +191,7 @@ Each machine uses one GitHub user. `git/gitconfig.symlink` holds account-neutral
 
 ### Hooks
 
-New repositories can inherit `git/templates/hooks/` through `~/.git-templates`, which `install.sh link` creates and `install.sh use` repoints at the selected checkout. The dispatcher resolves `git/hooks/` from the checkout `~/.gitconfig` links to, falling back to `~/Developer/dotfiles/main`. Git copies template hooks only at clone time, so `install.sh link` also replaces stale dispatcher copies in existing repositories under `~/Developer` (override with colon-separated `DOTFILES_HOOK_ROOTS`). It runs matching files there and propagates failures: JSCS/JSHint pre-commit checks, a [betterleaks](https://github.com/betterleaks/betterleaks) secret scan of staged changes (installed by the Brewfile; local only, no account), and recent-branch tracking after checkout/merge. A missing `betterleaks` blocks the commit with an install hint. Allow a false positive with a `betterleaks:allow` comment or a `.betterleaksignore` fingerprint, or skip once with `SKIP_BETTERLEAKS=1`.
+New repositories can inherit `git/templates/hooks/` through `~/.git-templates`, which `install.sh link` creates and `install.sh use` repoints at the selected checkout. The dispatcher resolves `git/hooks/` from the checkout `~/.gitconfig` links to, falling back to `~/Developer/dotfiles/main`. Git copies template hooks only at clone time, so `install.sh link` also replaces stale dispatcher copies in existing repositories under `~/Developer` (override with colon-separated `DOTFILES_HOOK_ROOTS`). It runs matching files there and propagates failures: JSCS/JSHint pre-commit checks and recent-branch tracking after checkout/merge. These dotfiles install no secret-scan hooks for Git or agents; set those up per machine and per repository.
 
 ## CI and security scanning
 
@@ -215,7 +218,7 @@ Claude installation links instructions, output styles, and the statusline script
 - [Codex profiles](codex/PROFILES.md): `xp` (personal, `~/.codex`) and `xf` (Foundry, `~/.codex-foundry`) use separate `CODEX_HOME` directories, so the Foundry profile never sees the personal ChatGPT login. The same `./install.sh link` step generates and links the Foundry home.
 - Antigravity CLI: `ay` runs `agy --mode auto --sandbox` (classifier-approved tool use with terminal restrictions, not `--dangerously-skip-permissions`); `ayc` continues the last conversation.
 - Antigravity settings: `./install.sh link` merges `antigravity/antigravity-settings.json` (Auto mode, theme, sandbox, permission rules; plain `git push` has no explicit `ask` rule, though the sandbox can still prompt for network access; force, delete, mirror, prune, refspec, and pushes naming `main` or `master` are denied; retired push rules are removed from existing installs) into `~/.gemini/antigravity-cli/settings.json` and into each Zerobit Antigravity provider's `antigravity-acp/settings.json`, because Zerobit runs Antigravity with its own `--gemini-dir`. The files stay machine-owned since `agy` rewrites them; tracked keys win, and tracked permission rules are added to local ones. Zerobit creates its provider directory at first Antigravity sign-in, so rerun `link` after signing in on a new machine.
-- Workflow slash commands (reviews, GitHub/Azure DevOps, security, notes, reading, writing) come from the skills repository through skillctl, not from command files here. betterleaks runs as a Git hook, not a Claude hook.
+- Workflow slash commands (reviews, GitHub/Azure DevOps, security, notes, reading, writing) come from the skills repository through skillctl, not from command files here.
 
 ### Fleet agent orchestration
 

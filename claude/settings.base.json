@@ -9,15 +9,6 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": ".*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "sh \"${DOTFILES:-$HOME/Developer/dotfiles/main}/bin/agent-secret-scan\""
-          }
-        ]
-      },
-      {
         "matcher": "Bash",
         "hooks": [
           {
@@ -60,28 +51,6 @@
           }
         ]
       }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": ".*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "sh \"${DOTFILES:-$HOME/Developer/dotfiles/main}/bin/agent-secret-scan\""
-          }
-        ]
-      }
-    ],
-    "UserPromptSubmit": [
-      {
-        "matcher": ".*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "sh \"${DOTFILES:-$HOME/Developer/dotfiles/main}/bin/agent-secret-scan\""
-          }
-        ]
-      }
     ]
   },
   "enabledPlugins": {
@@ -117,7 +86,7 @@
       }
     }
   },
-  "enabledMcpjsonServers": ["1password", "playwright"],
+  "enabledMcpjsonServers": ["playwright"],
   "plansDirectory": "~/notes/SecondBrain/4.Resources/plans",
   "effortLevel": "high",
   "theme": "dark-daltonized",
