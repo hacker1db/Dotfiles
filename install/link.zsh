@@ -93,8 +93,11 @@ title "Linking agent hooks"
 typeset -A agent_hooks=(
     "$DOTFILES/codex/hooks.json" "$HOME/.codex/hooks.json"
     "$DOTFILES/copilot/hooks/rtk-rewrite.json" "$HOME/.copilot/hooks/rtk-rewrite.json"
-    "$DOTFILES/copilot/hooks/secret-scan.json" "$HOME/.copilot/hooks/secret-scan.json"
 )
+if [[ -L "$HOME/.copilot/hooks/secret-scan.json" && "$(readlink "$HOME/.copilot/hooks/secret-scan.json")" == */copilot/hooks/secret-scan.json ]]; then
+    rm "$HOME/.copilot/hooks/secret-scan.json"
+    print "Removed retired hook link: $HOME/.copilot/hooks/secret-scan.json"
+fi
 typeset hook_src
 for hook_src destination in "${(@kv)agent_hooks}"; do
     if [[ -L "$destination" && "$(readlink "$destination")" == "$hook_src" ]]; then
