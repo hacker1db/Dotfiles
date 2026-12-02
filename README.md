@@ -52,7 +52,7 @@ Homebrew 7 asks for confirmation before installing or upgrading packages. `HOMEB
 | `./install.sh link` | Link configuration into `$HOME`, clone clitools and plan-manager, configure the Git identity and signing key, install the Go `plan` CLI, and generate and link the Claude Code profiles and the Codex Foundry home |
 | `./install.sh node` | Install pnpm (standalone installer, if missing) and pnpm global tools; run `readwise login` when interactive |
 | `./install.sh dotnet` | Install .NET SDKs, runtimes, and global tools |
-| `./install.sh osx` | Apply macOS preferences, create standard folders, and install NvimTmux.app with `duti` associations |
+| `./install.sh osx` | Apply macOS preferences, create standard folders, and install NvimTmux.app with `duti` associations and its `~/.local/bin/zed` shim |
 | `./install.sh browser list` | List browsers that can be the default (`apply <name>`, `current`, and `sync` also work) |
 | `./install.sh theme list` | List theme candidates (`apply <name>`, `current`, and `sync` also work) |
 | `./install.sh tmux-plugins` | Bootstrap TPM at `~/.local/share/tmux/plugins/tpm` |
