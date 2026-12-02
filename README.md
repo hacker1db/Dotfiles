@@ -99,6 +99,7 @@ Full installation currently requires resolving the Linux gaps in [Linux compatib
 - Starship supplies the prompt; zoxide provides `cd`; eza provides `l` and `ll`.
 - `r!` and `reload!` source `~/.zshrc` in the current shell. If a Homebrew upgrade removed that shell's module directory, `.zshrc` starts fresh Zsh to restore completion support.
 - fzf-tab uses zfetch; completion includes kubectl, 1Password, sesh, and skillctl. fnm selects Node versions when entering directories with Node project markers.
+- Startup avoids running external tools: `cached_init` stores the output of `brew shellenv`, starship, zoxide, wt, fnm, and the completion generators in `~/.cache/zsh/init/` and regenerates a file when its tool's binary changes. pyenv initializes on first `pyenv` call, fnm creates its per-shell multishell on first `fnm` call or Node project directory, and nvm is not loaded. Run `rm -rf ~/.cache/zsh/init` to force regeneration.
 - Plan completion uses native Zsh output when supported and falls back to Bash completion through the initialized `bashcompinit` for older CLI installations.
 - `daily` opens a dated SecondBrain note, `yy` changes directory through Yazi, `ts` and Alt+s select sesh sessions, and `gh-rate-limit` inspects GitHub limits.
 - Ghostty uses `config/ghostty/config`: JetBrains Mono italic at 14pt, 87% opacity, blur, the Eldritch theme, and clipboard copy-on-select. The old WezTerm configuration has been removed.

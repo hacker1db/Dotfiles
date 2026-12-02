@@ -13,11 +13,11 @@ zstyle ':fzf-tab:*' switch-group '<' '>'
 
 
 if command -v sesh &> /dev/null; then
-    eval "$(sesh completion zsh)"
+    cached_init sesh-completion sesh sesh completion zsh && source "$REPLY"
 fi
 
 if command -v skillctl &> /dev/null; then
-    source <(skillctl completion zsh 2>/dev/null)
+    cached_init skillctl-completion skillctl skillctl completion zsh && source "$REPLY"
 fi
 
 if command -v t3 &> /dev/null; then

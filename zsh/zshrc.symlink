@@ -32,20 +32,21 @@ else
     compinit -u -d "$_zcompdump"
     touch "$_zcompdump"
 fi
+[[ -s $_zcompdump && ( ! -s $_zcompdump.zwc || $_zcompdump -nt $_zcompdump.zwc ) ]] && zcompile "$_zcompdump"
 unset _zcompdump _zcompdirs
 autoload bashcompinit && bashcompinit
 setopt prompt_subst
 if command -v kubectl &> /dev/null; then
-    source <(kubectl completion zsh)
+    cached_init kubectl-completion kubectl kubectl completion zsh && source "$REPLY"
 fi
 if command -v op &> /dev/null; then
-    eval "$(op completion zsh)"; compdef _op op
+    cached_init op-completion op op completion zsh && source "$REPLY" && compdef _op op
 fi
 if command -v fm &> /dev/null; then
-    source <(fm completion zsh 2>/dev/null)
+    cached_init fm-completion fm fm completion zsh && source "$REPLY"
 fi
 if command -v tailscale &> /dev/null; then
-    source <(tailscale completion zsh 2>/dev/null)
+    cached_init tailscale-completion tailscale tailscale completion zsh && source "$REPLY"
 fi
 setopt COMPLETE_ALIASES
 export MANPAGER="sh -c 'col -bx | bat -l man -p'"
@@ -85,8 +86,17 @@ typeset -A plugins
 zfetch Aloxaf/fzf-tab "" "" 24105b15714bfec37989ed5c5b6e60f572253019
 
 if command -v fnm &> /dev/null; then
-    _fnm_env="$(fnm env --shell zsh)" && eval "$_fnm_env"
-    unset _fnm_env
+    if cached_init fnm-env fnm zsh -c 'fnm env --shell zsh | grep -v -e fnm_multishells -e FNM_MULTISHELL_PATH -e "^rehash$"'; then
+        source "$REPLY"
+        [[ -n $FNM_MULTISHELL_PATH ]] || path=("$FNM_DIR/aliases/default/bin" $path)
+    fi
+    _fnm_ensure_env() {
+        [[ -n $FNM_MULTISHELL_PATH ]] || eval "$(command fnm env --shell zsh)"
+    }
+    fnm() {
+        _fnm_ensure_env
+        command fnm "$@"
+    }
     _fnm_autoload_hook() {
         [[ -r . && -x . ]] && /bin/pwd -P >/dev/null 2>&1 || return
         if [[ -f .node-version || -f .nvmrc || -f package.json ]]; then
@@ -94,10 +104,9 @@ if command -v fnm &> /dev/null; then
         fi
     }
     add-zsh-hook -D chpwd _fnm_autoload_hook
-    [[ -n $FNM_MULTISHELL_PATH ]] && add-zsh-hook chpwd _fnm_autoload_hook
+    add-zsh-hook chpwd _fnm_autoload_hook
 fi
 
-export NVM_DIR="$HOME/.nvm"
 if [ -f $HOME/.fzf.zsh ]; then
   source $HOME/.fzf.zsh
   export FZF_DEFAULT_COMMAND='fd --type f --hidden --follow'
@@ -125,8 +134,8 @@ zstyle ':completion:*:messages' format '%d'
 zstyle ':completion:*:warnings' format 'No matches for: %d'
 zstyle ':completion:*' group-name ''
 
-if [[ -x "$(command -v zoxide)" ]]; then
-    eval "$(zoxide init zsh --hook pwd --cmd cd)"
+if command -v zoxide &> /dev/null; then
+    cached_init zoxide-init zoxide zoxide init zsh --hook pwd --cmd cd && source "$REPLY"
 fi
 
 if [[ "$OSTYPE" == darwin* ]]; then
@@ -145,9 +154,19 @@ fi
 
 export PYENV_ROOT="$HOME/.pyenv"
 [[ -d $PYENV_ROOT/bin ]] && export PATH="$PYENV_ROOT/bin:$PATH"
-command -v pyenv &>/dev/null && eval "$(pyenv init - zsh --no-rehash)"
+if command -v pyenv &>/dev/null; then
+    export PYENV_SHELL=zsh
+    path=("$PYENV_ROOT/shims" $path)
+    pyenv() {
+        unfunction pyenv
+        eval "$(command pyenv init - zsh --no-rehash)"
+        pyenv "$@"
+    }
+fi
 
-if command -v starship >/dev/null 2>&1; then eval "$(starship init zsh)"; fi
+if command -v starship >/dev/null 2>&1; then
+    cached_init starship-init starship starship init zsh --print-full-init && source "$REPLY"
+fi
 export STARSHIP_CONFIG=~/.config/starship/starship.toml
 
 
@@ -160,16 +179,17 @@ elif [[ -d "$HOME/.dotnet" ]]; then
 fi
 [[ -n "${DOTNET_ROOT:-}" ]] && export PATH="$DOTNET_ROOT:$HOME/.dotnet/tools:$PATH"
 
-if command -v wt >/dev/null 2>&1; then eval "$(command wt config shell init zsh)"; fi
+if command -v wt >/dev/null 2>&1; then
+    cached_init wt-init wt wt config shell init zsh && source "$REPLY"
+fi
 
 typeset -U path
 path=("$HOME/.local/bin" $path)
 export PATH
 if command -v plan &> /dev/null; then
-    if _plan_completion="$(plan completion zsh 2>/dev/null)"; then
-        [[ -n $_plan_completion ]] && eval "$_plan_completion"
-    elif _plan_completion="$(plan completion bash 2>/dev/null)"; then
-        [[ -n $_plan_completion ]] && eval "$_plan_completion"
+    if cached_init plan-completion plan plan completion zsh; then
+        source "$REPLY"
+    elif cached_init plan-completion-bash plan plan completion bash; then
+        source "$REPLY"
     fi
-    unset _plan_completion
 fi
