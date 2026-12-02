@@ -116,7 +116,7 @@ Full installation currently requires resolving the Linux gaps in [Linux compatib
 
 ### Zerobit Code (zb)
 
-Dotfiles configure Zerobit Code, the `zerobit` fork of T3 Code, through the lowercase zb commands. Stock T3 Code is not customized: it runs with its own defaults, and the link step removes the links and drop-in that earlier versions put into `~/.t3`. See [Zerobit Code configuration](docs/zerobit.md).
+Dotfiles configure Zerobit Code, the `zerobit` fork of T3 Code, through the lowercase zb commands. Stock T3 Code is not customized: it runs with its own defaults. The link step replaces the settings links that earlier versions put into `~/.t3` with copies of the files they pointed to, so T3 Code keeps its settings without writing into a checkout, and removes the remaining links and drop-in. See [Zerobit Code configuration](docs/zerobit.md).
 
 `bin/zbm` is the zb front end: fzf menus, tmux popups, and shortcuts on top of the `zerobit` CLI. Run `zbm` alone for a menu, or use `zbm threads`, `zbm projects`, `zbm new [project] [message]`, `zbm start [dir]`, `zbm send`, `zbm steer`, `zbm stop`, `zbm watch`, `zbm window`, `zbm show`, `zbm web`, `zbm add`, `zbm rename`, `zbm rm`, `zbm open`, and `zbm worktree [open|add|thread|new]`. Other subcommands, such as `zbm pair`, go straight to `zerobit`. Projects can be named by id, title, or any path inside them. Project and thread lists come from Zerobit's state database, opened read-only, with `zerobit project list` as the fallback. `zsh/functions/_zbm` completes live project ids, thread ids and model slugs. After first install, run `rm ~/.zcompdump-*; exec zsh` so `compinit -C` picks up `_zbm`.
 

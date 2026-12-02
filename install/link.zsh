@@ -336,7 +336,16 @@ for t3_link in "$t3_userdata"/{client-settings,keybindings}.json(N@) "$t3_userda
     t3_target="$(readlink "$t3_link")"
     [[ "$t3_target" == */config/t3code/* || "$t3_target" == */global/AGENTS.md ]] || continue
     in_dotfiles_checkout "$t3_target" || continue
-    if rm "$t3_link"; then
+    if [[ "$t3_target" == */config/t3code/* && -f "$t3_target" ]]; then
+        if cp -p "$t3_target" "$t3_link.tmp.$$" && mv -f "$t3_link.tmp.$$" "$t3_link"; then
+            print "Replaced $t3_link with a copy of $t3_target"
+            t3_released+=1
+        else
+            rm -f "$t3_link.tmp.$$"
+            error "Could not replace $t3_link"
+            LINK_FAILURE=1
+        fi
+    elif rm "$t3_link"; then
         print "Removed $t3_link (-> $t3_target)"
         t3_released+=1
     else
