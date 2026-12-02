@@ -1,5 +1,9 @@
 [
   {
+    "key": "mod+alt+e",
+    "command": "rightPanel.toggleMaximized"
+  },
+  {
     "key": "ctrl+alt+[",
     "command": "terminal.previous",
     "when": "terminalFocus && !isMac"
