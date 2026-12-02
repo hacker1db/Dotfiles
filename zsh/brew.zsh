@@ -1,7 +1,6 @@
 for _brew in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
     [[ -x "$_brew" ]] || continue
-    _brew_env="$(builtin cd -q / && "$_brew" shellenv zsh)" && eval "$_brew_env"
-    unset _brew_env
+    zcache_init brew-shellenv "$_brew" shellenv zsh && source "$REPLY"
     typeset +x FPATH
     break
 done
@@ -14,7 +13,13 @@ if [ -f "$zpath" ]; then
     source "$zpath"
 fi
 
-[ -s "$HOMEBREW_PREFIX/opt/nvm/nvm.sh" ] && . "$HOMEBREW_PREFIX/opt/nvm/nvm.sh"
+if [[ -s "$HOMEBREW_PREFIX/opt/nvm/nvm.sh" ]]; then
+    nvm() {
+        unfunction nvm
+        . "$HOMEBREW_PREFIX/opt/nvm/nvm.sh"
+        nvm "$@"
+    }
+fi
 [ -s "$HOMEBREW_PREFIX/opt/nvm/etc/bash_completion.d/nvm" ] && . "$HOMEBREW_PREFIX/opt/nvm/etc/bash_completion.d/nvm"
 
 export ANDROID_NDK_HOME="$HOMEBREW_PREFIX/share/android-ndk"

@@ -12,13 +12,9 @@ zstyle ':fzf-tab:complete:cd:*' fzf-preview 'eza -1 --color=always $realpath'
 zstyle ':fzf-tab:*' switch-group '<' '>'
 
 
-if command -v sesh &> /dev/null; then
-    eval "$(sesh completion zsh)"
-fi
+zcache_init sesh sesh completion zsh && source "$REPLY"
 
-if command -v skillctl &> /dev/null; then
-    source <(skillctl completion zsh 2>/dev/null)
-fi
+zcache_init skillctl skillctl completion zsh && source "$REPLY"
 
 if command -v t3 &> /dev/null; then
     _t3_cache="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/_t3_completion.zsh"
