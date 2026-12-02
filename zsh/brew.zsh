@@ -1,6 +1,6 @@
 for _brew in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
     [[ -x "$_brew" ]] || continue
-    zcache_init brew-shellenv "$_brew" shellenv zsh && source "$REPLY"
+    cached_init brew-shellenv "$_brew" /usr/bin/env -u HOMEBREW_PREFIX -u HOMEBREW_CELLAR -u HOMEBREW_REPOSITORY PATH=/usr/bin:/bin zsh -fc 'cd / && "$0" shellenv zsh' "$_brew" && source "$REPLY"
     typeset +x FPATH
     break
 done
@@ -12,15 +12,6 @@ zpath="$HOMEBREW_PREFIX/etc/profile.d/z.sh"
 if [ -f "$zpath" ]; then
     source "$zpath"
 fi
-
-if [[ -s "$HOMEBREW_PREFIX/opt/nvm/nvm.sh" ]]; then
-    nvm() {
-        unfunction nvm
-        . "$HOMEBREW_PREFIX/opt/nvm/nvm.sh"
-        nvm "$@"
-    }
-fi
-[ -s "$HOMEBREW_PREFIX/opt/nvm/etc/bash_completion.d/nvm" ] && . "$HOMEBREW_PREFIX/opt/nvm/etc/bash_completion.d/nvm"
 
 export ANDROID_NDK_HOME="$HOMEBREW_PREFIX/share/android-ndk"
 # Gcloud
