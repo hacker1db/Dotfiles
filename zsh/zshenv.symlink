@@ -28,4 +28,5 @@ export PATH
 FILE="$HOME/.config/op/plugins.sh"
 test -f $FILE && source "$FILE"
 export EDITOR='nvim'
+export VISUAL="${VISUAL:-nvim}"
 export GIT_EDITOR='nvim'

@@ -62,6 +62,8 @@ Homebrew 7 asks for confirmation before installing or upgrading packages. `HOMEB
 
 `DOTFILES_NONINTERACTIVE=1 ./install.sh link` suppresses the Git identity and signing-key prompts; it does not suppress every authentication prompt.
 
+The link step enables Vim mode for the personal and Foundry Codex CLI composers. The linked Zsh environment defaults `VISUAL` to Neovim for the Codex `Ctrl+G` prompt editor and honors an existing `VISUAL`.
+
 ### Homebrew tools
 
 `install/brewfile` is the source of truth for Homebrew formulas, casks, taps, and Mac App Store apps. `./install.sh tools` uses Bundle directly:
