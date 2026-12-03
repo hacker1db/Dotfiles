@@ -6,6 +6,8 @@ for _brew in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbr
 done
 unset _brew
 export HOMEBREW_NO_ASK=1
+export HOMEBREW_NO_ANALYTICS=1
+export HOMEBREW_NO_ENV_HINTS=1
 [[ -n $HOMEBREW_PREFIX ]] || return
 # source z.sh if it exists
 zpath="$HOMEBREW_PREFIX/etc/profile.d/z.sh"
