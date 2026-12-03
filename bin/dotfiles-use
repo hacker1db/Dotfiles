@@ -1,7 +1,7 @@
 #!/usr/bin/env zsh
 set -euo pipefail
 
-usage() { print -u2 'Usage: dotfiles-use [--if-selected <checkout>] [checkout]'; exit 1 }
+usage() { print -u2 'Usage: dotfiles-use [--if-selected <checkout>] [checkout-path|branch]'; exit 1 }
 
 only_if=""
 if [[ "${1:-}" == --if-selected ]]; then
@@ -11,10 +11,8 @@ if [[ "${1:-}" == --if-selected ]]; then
 fi
 [[ $# -le 1 ]] || usage
 
-default_worktree() {
-    local repo="$1" branch line dir=""
-    branch="$(git -C "$repo" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null)" || branch="origin/main"
-    branch="refs/heads/${branch#*/}"
+branch_worktree() {
+    local repo="$1" branch="refs/heads/$2" line dir=""
     while IFS= read -r line; do
         [[ "$line" == "worktree "* ]] && dir="${line#worktree }"
         [[ "$line" == "branch $branch" ]] && { print -r -- "$dir"; return 0 }
@@ -23,8 +21,16 @@ default_worktree() {
     return 1
 }
 
-if [[ $# -eq 1 ]]; then
+default_worktree() {
+    local repo="$1" branch
+    branch="$(git -C "$repo" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null)" || branch="origin/main"
+    branch_worktree "$repo" "${branch#*/}"
+}
+
+if [[ $# -eq 1 && -d "$1" ]]; then
     target="$1"
+elif [[ $# -eq 1 ]]; then
+    target="$(branch_worktree "${0:A:h:h}" "$1")"
 elif [[ -n "$only_if" ]]; then
     target="$(default_worktree "$only_if")"
 else

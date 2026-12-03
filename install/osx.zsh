@@ -64,6 +64,19 @@ if [[ -d "$APP_SOURCE" ]]; then
     else
         warning "duti not installed, skipping file associations"
     fi
+    ZED_SHIM="$APP_DEST/Contents/Resources/zed"
+    ZED_LINK="$HOME/.local/bin/zed"
+    if [[ -x "$ZED_SHIM" ]]; then
+        if [[ -d /Applications/Zed.app || -d "$HOME/Applications/Zed.app" ]]; then
+            print "Zed.app is installed, so apps will use it; skipping the NvimTmux zed shim"
+        elif [[ ! -e "$ZED_LINK" || "$(readlink "$ZED_LINK")" == "$ZED_SHIM" ]]; then
+            mkdir -p "${ZED_LINK:h}"
+            ln -sfn "$ZED_SHIM" "$ZED_LINK"
+            print "Linked ~/.local/bin/zed to the NvimTmux shim"
+        else
+            warning "~/.local/bin/zed already exists and is not the NvimTmux shim, leaving it"
+        fi
+    fi
 else
     warning "NvimTmux.app not found at $APP_SOURCE, skipping"
 fi
