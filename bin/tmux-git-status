@@ -4,24 +4,48 @@ pane_pwd="$1"
 [[ -z "$pane_pwd" ]] && exit 0
 cd "$pane_pwd" 2>/dev/null || exit 0
 
-if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  exit 0
-fi
-
-branch=$(git symbolic-ref --short HEAD 2>/dev/null || git describe --tags --exact-match 2>/dev/null || git rev-parse --short HEAD 2>/dev/null)
-
-git_status=""
 neutral=(--attr-source=4b825dc642cb6eb9a060e54bf8d69288fbee4904 -c core.fsmonitor=false -c core.untrackedCache=false)
 while read -r key; do
   name="${key#filter.}"
   name="${name%.*}"
   neutral+=(-c "filter.$name.clean=" -c "filter.$name.smudge=" -c "filter.$name.process=" -c "filter.$name.required=false")
 done < <(git config --name-only --get-regexp '^filter\..*\.(clean|smudge|process)$' 2>/dev/null)
-INDEX=$(git "${neutral[@]}" --no-optional-locks status --porcelain -b --ignore-submodules=all 2>/dev/null)
+INDEX=$(git "${neutral[@]}" --no-optional-locks status --porcelain=v2 --branch --show-stash --ignore-submodules=all 2>/dev/null) || exit 0
+
+head="" oid="" ahead=0 behind=0 stash=0
+untracked=false added=false modified=false renamed=false deleted=false unmerged=false
+while IFS= read -r line; do
+  case "$line" in
+    "# branch.oid "*) oid="${line#\# branch.oid }" ;;
+    "# branch.head "*) head="${line#\# branch.head }" ;;
+    "# branch.ab "*)
+      ab="${line#\# branch.ab +}"
+      ahead="${ab%% *}"
+      behind="${ab##* -}"
+      ;;
+    "# stash "*) stash="${line#\# stash }" ;;
+    "? "*) untracked=true ;;
+    [12u]" "*)
+      x="${line:2:1}" y="${line:3:1}"
+      [[ $line == u* ]] && unmerged=true
+      [[ "$x$y" == UA ]] && added=true
+      [[ ( $x == A && $y == [.MDAU] ) || ( $x == M && $y == [.MD] ) ]] && added=true
+      [[ $y == M && $x == [.MARC] ]] && modified=true
+      [[ $x == R && $y == [.MD] ]] && renamed=true
+      [[ ( $y == D && $x == [.MARCDU] ) || ( $x == D && $y == [.UM] ) ]] && deleted=true
+      ;;
+  esac
+done <<<"$INDEX"
+
+branch="$head"
+if [[ "$head" == "(detached)" ]]; then
+  branch=$(git describe --tags --exact-match 2>/dev/null || git rev-parse --short HEAD 2>/dev/null || printf '%s' "${oid:0:7}")
+fi
 
 c_added='#a6e3a1' c_modified='#f9e2af' c_untracked='#fab387' c_renamed='#fab387' c_deleted='#f38ba8'
 c_unmerged='#f38ba8' c_stashed='#cba6f7' c_ahead='#89b4fa' c_behind='#89dceb' c_clean='#a6e3a1'
 while read -r opt val; do
+  [[ "$opt" == @theme_git_* ]] || continue
   val="${val//\"/}"
   [[ "$val" =~ ^#[0-9a-fA-F]{6}$ ]] || continue
   case "$opt" in
@@ -31,7 +55,7 @@ while read -r opt val; do
     @theme_git_stashed) c_stashed="$val" ;; @theme_git_ahead) c_ahead="$val" ;;
     @theme_git_behind) c_behind="$val" ;; @theme_git_clean) c_clean="$val" ;;
   esac
-done < <(tmux show -g 2>/dev/null | grep '^@theme_git_')
+done < <(tmux show -g 2>/dev/null)
 
 GIT_ADDED=''
 GIT_MODIFIED=''
@@ -45,42 +69,22 @@ GIT_BEHIND=''
 GIT_DIVERGED='󰧈'
 GIT_CLEAN=''
 
-[[ $(echo "$INDEX" | grep -E '^\?\? ' 2>/dev/null) ]] && git_status="${git_status}#[fg=${c_untracked},bold]${GIT_UNTRACKED} #[fg=default,nobold]"
+git_status=""
+$untracked && git_status="${git_status}#[fg=${c_untracked},bold]${GIT_UNTRACKED} #[fg=default,nobold]"
+$added && git_status="${git_status}#[fg=${c_added},bold]${GIT_ADDED} #[fg=default,nobold]"
+$modified && git_status="${git_status}#[fg=${c_modified},bold]${GIT_MODIFIED} #[fg=default,nobold]"
+$renamed && git_status="${git_status}#[fg=${c_renamed},bold]${GIT_RENAMED} #[fg=default,nobold]"
+$deleted && git_status="${git_status}#[fg=${c_deleted},bold]${GIT_DELETED} #[fg=default,nobold]"
+(( stash > 0 )) && git_status="${git_status}#[fg=${c_stashed},bold]${GIT_STASHED} #[fg=default,nobold]"
+$unmerged && git_status="${git_status}#[fg=${c_unmerged},bold]${GIT_UNMERGED} #[fg=default,nobold]"
 
-if [[ $(echo "$INDEX" | grep '^A[ MDAU] ' 2>/dev/null) ]] || [[ $(echo "$INDEX" | grep '^M[ MD] ' 2>/dev/null) ]] || [[ $(echo "$INDEX" | grep '^UA' 2>/dev/null) ]]; then
-  git_status="${git_status}#[fg=${c_added},bold]${GIT_ADDED} #[fg=default,nobold]"
-fi
-
-[[ $(echo "$INDEX" | grep '^[ MARC ]M ' 2>/dev/null) ]] && git_status="${git_status}#[fg=${c_modified},bold]${GIT_MODIFIED} #[fg=default,nobold]"
-
-[[ $(echo "$INDEX" | grep '^R[ MD] ' 2>/dev/null) ]] && git_status="${git_status}#[fg=${c_renamed},bold]${GIT_RENAMED} #[fg=default,nobold]"
-
-if [[ $(echo "$INDEX" | grep '^[MARCDU ]D ' 2>/dev/null) ]] || [[ $(echo "$INDEX" | grep '^D[ UM] ' 2>/dev/null) ]]; then
-  git_status="${git_status}#[fg=${c_deleted},bold]${GIT_DELETED} #[fg=default,nobold]"
-fi
-
-git rev-parse --verify -q refs/stash >/dev/null 2>&1 && git_status="${git_status}#[fg=${c_stashed},bold]${GIT_STASHED} #[fg=default,nobold]"
-
-if [[ $(echo "$INDEX" | grep '^U[UDA] ' 2>/dev/null) ]] || [[ $(echo "$INDEX" | grep '^AA ' 2>/dev/null) ]] || [[ $(echo "$INDEX" | grep '^DD ' 2>/dev/null) ]] || [[ $(echo "$INDEX" | grep '^[DA]U ' 2>/dev/null) ]]; then
-  git_status="${git_status}#[fg=${c_unmerged},bold]${GIT_UNMERGED} #[fg=default,nobold]"
-fi
-
-is_ahead=false
-is_behind=false
-[[ $(echo "$INDEX" | grep '^## [^ ]\+ .*ahead' 2>/dev/null) ]] && is_ahead=true
-[[ $(echo "$INDEX" | grep '^## [^ ]\+ .*behind' 2>/dev/null) ]] && is_behind=true
-
-if [[ "$is_ahead" == true && "$is_behind" == true ]]; then
+if (( ahead > 0 && behind > 0 )); then
   git_status="${git_status}#[fg=${c_ahead},bold]${GIT_DIVERGED} #[fg=default,nobold]"
 else
-  [[ "$is_ahead" == true ]] && git_status="${git_status}#[fg=${c_ahead},bold]${GIT_AHEAD} #[fg=default,nobold]"
-  [[ "$is_behind" == true ]] && git_status="${git_status}#[fg=${c_behind},bold]${GIT_BEHIND} #[fg=default,nobold]"
+  (( ahead > 0 )) && git_status="${git_status}#[fg=${c_ahead},bold]${GIT_AHEAD} #[fg=default,nobold]"
+  (( behind > 0 )) && git_status="${git_status}#[fg=${c_behind},bold]${GIT_BEHIND} #[fg=default,nobold]"
 fi
 
 [[ -z "$git_status" ]] && git_status="#[fg=${c_clean},bold]${GIT_CLEAN} #[fg=default,nobold]"
 
-if [[ -n "$git_status" ]]; then
-  echo " $branch $git_status"
-else
-  echo " $branch"
-fi
+echo " $branch $git_status"
