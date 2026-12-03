@@ -164,10 +164,15 @@ if command -v pyenv &>/dev/null; then
     }
 fi
 
+export STARSHIP_CONFIG=~/.config/starship/starship.toml
 if command -v starship >/dev/null 2>&1; then
     cached_init starship-init starship starship init zsh --print-full-init && source "$REPLY"
+    if [[ -r $STARSHIP_CONFIG ]]; then
+        IFS= read -rd '' _starship_toml < "$STARSHIP_CONFIG"
+        [[ $'\n'$_starship_toml =~ $'\n''[[:blank:]]*right_format[[:blank:]]*=' ]] || RPROMPT=
+        unset _starship_toml
+    fi
 fi
-export STARSHIP_CONFIG=~/.config/starship/starship.toml
 
 
 if [[ -d /opt/homebrew/opt/dotnet/libexec ]]; then

@@ -1,8 +1,7 @@
 add_newline = false
 palette = "dark-night"
-format = """$directory$python$golang$rust$nodejs$fill
+format = """$directory$python$golang$rust$nodejs$fill$git_state$git_branch
 $character"""
-right_format = """$git_state$git_branch"""
 command_timeout = 1000
 continuation_prompt = '▷'
 
@@ -40,7 +39,7 @@ disabled = true
 
 [python]
 python_binary = 'python3'
-pyenv_version_name = true
+pyenv_version_name = false
 format = '[${symbol}(${version} )(\($virtualenv\) )]($style)'
 symbol = '🐍 '
 

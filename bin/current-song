@@ -1,6 +1,8 @@
 #!/bin/bash
 
-np=$(nowplaying-cli get --json title artist playbackRate clientBundleIdentifier artworkData 2>/dev/null) || np=""
+fields=(title artist playbackRate clientBundleIdentifier)
+[ "${1:-}" = "--json" ] && fields+=(artworkData)
+np=$(nowplaying-cli get --json "${fields[@]}" 2>/dev/null) || np=""
 np=$(jq -c '
   select((.title // "") != "") |
   {
@@ -14,7 +16,7 @@ np=$(jq -c '
 state=""
 [ -n "$np" ] && state=$(jq -r '.state // empty' <<<"$np" 2>/dev/null)
 
-if [ "$state" != "playing" ]; then
+if [ "$state" != "playing" ] && pgrep -xq Spotify; then
   spotify=$(osascript \
     -e 'tell application "Spotify"' \
     -e 'if running and player state is playing then return name of current track & " - " & artist of current track' \

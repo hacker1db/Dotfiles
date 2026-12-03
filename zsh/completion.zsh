@@ -32,12 +32,16 @@ if command -v t3 &> /dev/null; then
 fi
 
 if [[ -n $HOMEBREW_PREFIX && -r "$HOMEBREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh" ]]; then
+    ZSH_AUTOSUGGEST_MANUAL_REBIND=1
+    ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=20
     source "$HOMEBREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh"
     bindkey '^w' autosuggest-execute
     bindkey '^e' autosuggest-accept
     bindkey '^u' autosuggest-toggle
 fi
 if [[ -n $HOMEBREW_PREFIX && -r "$HOMEBREW_PREFIX/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ]]; then
+    autoload -Uz +X add-zle-hook-widget 2>/dev/null
+    ZSH_HIGHLIGHT_MAXLENGTH=512
     source "$HOMEBREW_PREFIX/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
 fi
 bindkey '^L' vi-forward-word
