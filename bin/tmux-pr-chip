@@ -9,12 +9,15 @@ mkdir -p "${cache:h}"
 refresh() {
     local count
     count="$(gh search prs --review-requested @me --state open --json number --limit 100 --jq length 2>/dev/null)" || return
-    [[ "$count" == <-> ]] && print -r -- "$count" > "$cache.tmp" && mv -f "$cache.tmp" "$cache"
+    local tmp
+    [[ "$count" == <-> ]] || return
+    tmp="$(mktemp "$cache.XXXXXX")" || return
+    print -r -- "$count" > "$tmp" && mv -f "$tmp" "$cache" || rm -f "$tmp"
 }
 
 if (( $+commands[gh] )) && { [[ ! -f "$cache" ]] || (( EPOCHSECONDS - $(zstat +mtime "$cache") > ttl )); }; then
     touch "$cache"
-    refresh &!
+    refresh </dev/null >/dev/null 2>&1 &!
 fi
 
 prs_color='#f1fc79' plans_color='#04d1f9'
@@ -38,12 +41,15 @@ plans_ttl="${TMUX_PLAN_CHIP_TTL:-60}"
 refresh_plans() {
     local plans
     plans="$("$plan_bin" list --status active --json 2>/dev/null | jq '.plans | length' 2>/dev/null)" || return
-    [[ "$plans" == <-> ]] && print -r -- "$plans" > "$plans_cache.tmp" && mv -f "$plans_cache.tmp" "$plans_cache"
+    local tmp
+    [[ "$plans" == <-> ]] || return
+    tmp="$(mktemp "$plans_cache.XXXXXX")" || return
+    print -r -- "$plans" > "$tmp" && mv -f "$tmp" "$plans_cache" || rm -f "$tmp"
 }
 if [[ -x "$plan_bin" ]] && (( $+commands[jq] )); then
     if [[ ! -f "$plans_cache" ]] || (( EPOCHSECONDS - $(zstat +mtime "$plans_cache") > plans_ttl )); then
         touch "$plans_cache"
-        refresh_plans &!
+        refresh_plans </dev/null >/dev/null 2>&1 &!
     fi
     plans="$(< "$plans_cache" 2>/dev/null)"
     [[ "$plans" == <-> ]] && (( plans > 0 )) && print -rn -- " #[range=user|plans]#[fg=${plans_color}]${plans} plans#[norange]"

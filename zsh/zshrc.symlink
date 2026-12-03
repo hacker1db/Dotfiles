@@ -169,7 +169,7 @@ if command -v starship >/dev/null 2>&1; then
     cached_init starship-init starship starship init zsh --print-full-init && source "$REPLY"
     if [[ -r $STARSHIP_CONFIG ]]; then
         IFS= read -rd '' _starship_toml < "$STARSHIP_CONFIG"
-        [[ $_starship_toml == *right_format* ]] || RPROMPT=
+        [[ $'\n'$_starship_toml =~ $'\n''[[:blank:]]*right_format[[:blank:]]*=' ]] || RPROMPT=
         unset _starship_toml
     fi
 fi
