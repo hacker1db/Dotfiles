@@ -108,22 +108,7 @@ for hook_src destination in "${(@kv)agent_hooks}"; do
     link_file "$hook_src" "$destination"
 done
 
-# --assisted-approval only works with -p, so interactive sessions get Assisted
-# permissions from this setting instead. ~/.copilot/settings.json also holds
-# machine-local state, so set the one key rather than linking the file.
-title "Configuring Copilot CLI"
-if (( $+commands[copilot] )); then
-    if copilot config --list 2>/dev/null | grep -qx 'defaultPermissionMode=assisted'; then
-        print "Copilot default permission mode already assisted"
-    elif copilot config defaultPermissionMode assisted >/dev/null; then
-        print "Set Copilot default permission mode to assisted"
-    else
-        warning "Could not set Copilot default permission mode"
-        LINK_FAILURE=1
-    fi
-else
-    print "Copilot CLI not installed; skipping"
-fi
+configure_copilot || LINK_FAILURE=1
 
 title "Linking Git templates"
 link_file "$DOTFILES/git/templates" "$HOME/.git-templates"
