@@ -108,6 +108,8 @@ for hook_src destination in "${(@kv)agent_hooks}"; do
     link_file "$hook_src" "$destination"
 done
 
+configure_copilot || LINK_FAILURE=1
+
 title "Linking Git templates"
 link_file "$DOTFILES/git/templates" "$HOME/.git-templates"
 

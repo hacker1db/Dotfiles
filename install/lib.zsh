@@ -206,14 +206,37 @@ op_agent_put_first() {
     ' "$file" > "$tmp" && chmod 600 "$tmp" && mv -f "$tmp" "$file"
 }
 
-ensure_pnpm() {
+use_pnpm_path() {
     local default_home="$HOME/.local/share/pnpm"
     [[ "$OSTYPE" != darwin* ]] || default_home="$HOME/Library/pnpm"
     export PNPM_HOME="${PNPM_HOME:-$default_home}"
     [[ ":$PATH:" == *":$PNPM_HOME/bin:"* ]] || export PATH="$PNPM_HOME/bin:$PNPM_HOME:$PATH"
+    rehash
+}
+
+ensure_pnpm() {
+    use_pnpm_path
     [[ -x "$PNPM_HOME/bin/pnpm" ]] && return 0
     info "Installing pnpm to $PNPM_HOME"
     PNPM_HOME="$PNPM_HOME" PNPM_NO_MODIFY_PATH=1 run_installer https://get.pnpm.io/install.sh sh || return 1
     rehash
     [[ -x "$PNPM_HOME/bin/pnpm" ]]
+}
+
+# --assisted-approval only works with -p, so interactive sessions get Assisted
+# permissions from this setting instead. ~/.copilot/settings.json also holds
+# machine-local state, so set the one key rather than linking the file.
+configure_copilot() {
+    title "Configuring Copilot CLI"
+    use_pnpm_path
+    if (( ! $+commands[copilot] )); then
+        print "Copilot CLI not installed; skipping"
+    elif copilot config --list 2>/dev/null | grep -qx 'defaultPermissionMode=assisted'; then
+        print "Copilot default permission mode already assisted"
+    elif copilot config defaultPermissionMode assisted >/dev/null; then
+        print "Set Copilot default permission mode to assisted"
+    else
+        warning "Could not set Copilot default permission mode"
+        return 1
+    fi
 }
