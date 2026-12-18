@@ -89,6 +89,7 @@
   "enabledMcpjsonServers": ["playwright"],
   "plansDirectory": "~/notes/SecondBrain/4.Resources/plans",
   "effortLevel": "high",
+  "autoCompactEnabled": false,
   "theme": "dark-daltonized",
   "editorMode": "vim",
   "outputStyle": "Plan Manager",
