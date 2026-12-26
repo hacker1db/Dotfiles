@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: codeql-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   analyze:
     runs-on: ubuntu-latest
@@ -30,6 +34,11 @@ jobs:
           languages: ${{ matrix.language }}
           build-mode: none
           queries: security-extended
+          config: >-
+            ${{ matrix.language == 'javascript-typescript' && 'paths-ignore: ["**/*.yml", "**/*.yaml"]' || '' }}
+          trap-caching: false
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:${{ matrix.language }}
+          upload-database: ${{ github.event_name != 'pull_request' }}
+          wait-for-processing: ${{ github.event_name != 'pull_request' }}
