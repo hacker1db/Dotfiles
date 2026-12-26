@@ -283,6 +283,20 @@ else
     LINK_FAILURE=1
 fi
 
+title "Checking Codex history persistence"
+if [[ -L "$CODEX_CONFIG" ]]; then
+    warning "Ensure history.persistence is \"save-all\" (or unset) and history.max_bytes is unset in the source of $CODEX_CONFIG"
+elif ! command -v yq >/dev/null; then
+    warning "yq is required to check history settings in $CODEX_CONFIG"
+elif [[ "$(yq -p toml -o yaml '((.history.persistence // "save-all") == "save-all") and (.history.max_bytes == null)' "$CODEX_CONFIG")" == true ]]; then
+    print "Codex history persistence is unrestricted in $CODEX_CONFIG"
+elif yq -p toml -o toml -i '.history.persistence = "save-all" | del(.history.max_bytes)' "$CODEX_CONFIG"; then
+    print "Set history.persistence = \"save-all\" and removed history.max_bytes in $CODEX_CONFIG"
+else
+    warning "Could not update history settings in $CODEX_CONFIG"
+    LINK_FAILURE=1
+fi
+
 title "Installing the Go plan CLI"
 PLAN_REPO_DIR="${PLAN_MANAGER_REPO_DIR:-}"
 if [[ -z "$PLAN_REPO_DIR" && -n "$GH_USER" ]]; then

@@ -62,7 +62,7 @@ Homebrew 7 asks for confirmation before installing or upgrading packages. `HOMEB
 
 `DOTFILES_NONINTERACTIVE=1 ./install.sh link` suppresses the Git identity and signing-key prompts; it does not suppress every authentication prompt.
 
-The link step enables Vim mode for the personal and Foundry Codex CLI composers. The linked Zsh environment defaults `VISUAL` to Neovim for the Codex `Ctrl+G` prompt editor and honors an existing `VISUAL`.
+The link step enables Vim mode for the personal and Foundry Codex CLI composers, pins `history.persistence = "save-all"` in Foundry, and clears restrictive `history.persistence` or `history.max_bytes` settings in the personal `config.toml`. The linked Zsh environment defaults `VISUAL` to Neovim for the Codex `Ctrl+G` prompt editor and honors an existing `VISUAL`.
 
 ### Homebrew tools
 
@@ -217,7 +217,7 @@ Claude installation links instructions, output styles, and the statusline script
 - [Claude profiles](claude/PROFILES.md): `cc` (personal, the default), `cw` (work subscription), and `cf` (Foundry) each use their own `CLAUDE_CONFIG_DIR` with separate login, settings, skills, and plugins. `./install.sh link` generates and installs all three.
 - [Codex profiles](codex/PROFILES.md): `xp` (personal, `~/.codex`) and `xf` (Foundry, `~/.codex-foundry`) use separate `CODEX_HOME` directories, so the Foundry profile never sees the personal ChatGPT login. The same `./install.sh link` step generates and links the Foundry home.
 - Antigravity CLI: `ay` runs `agy --mode auto --sandbox` (classifier-approved tool use with terminal restrictions, not `--dangerously-skip-permissions`); `ayc` continues the last conversation.
-- Antigravity settings: `./install.sh link` merges `antigravity/antigravity-settings.json` (Auto mode, theme, sandbox, permission rules; plain `git push` has no explicit `ask` rule, though the sandbox can still prompt for network access; force, delete, mirror, prune, refspec, and pushes naming `main` or `master` are denied; retired push rules are removed from existing installs) into `~/.gemini/antigravity-cli/settings.json` and into each Zerobit Antigravity provider's `antigravity-acp/settings.json`, because Zerobit runs Antigravity with its own `--gemini-dir`. The files stay machine-owned since `agy` rewrites them; tracked keys win, and tracked permission rules are added to local ones. Zerobit creates its provider directory at first Antigravity sign-in, so rerun `link` after signing in on a new machine.
+- Antigravity settings: `./install.sh link` merges `antigravity/antigravity-settings.json` (Auto mode, theme, sandbox, unlimited prompt history via `historySize: -1`, permission rules; plain `git push` has no explicit `ask` rule, though the sandbox can still prompt for network access; force, delete, mirror, prune, refspec, and pushes naming `main` or `master` are denied; retired push rules are removed from existing installs) into `~/.gemini/antigravity-cli/settings.json` and into each Zerobit Antigravity provider's `antigravity-acp/settings.json`, because Zerobit runs Antigravity with its own `--gemini-dir`. The files stay machine-owned since `agy` rewrites them; tracked keys win, and tracked permission rules are added to local ones. Zerobit creates its provider directory at first Antigravity sign-in, so rerun `link` after signing in on a new machine.
 - Workflow slash commands (reviews, GitHub/Azure DevOps, security, notes, reading, writing) come from the skills repository through skillctl, not from command files here.
 
 ### Fleet agent orchestration
