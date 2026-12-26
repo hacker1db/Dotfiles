@@ -101,6 +101,7 @@ Full installation currently requires resolving the Linux gaps in [Linux compatib
 - Starship supplies the prompt; zoxide provides `cd`; eza provides `l` and `ll`.
 - `r!` and `reload!` source `~/.zshrc` in the current shell. If a Homebrew upgrade removed that shell's module directory, `.zshrc` starts fresh Zsh to restore completion support.
 - fzf-tab uses zfetch; completion includes kubectl, 1Password, sesh, and skillctl. fnm selects Node versions when entering directories with Node project markers.
+- `zsh/agent-shell`, sourced last, applies only to Claude Code's noninteractive shells (`CLAUDECODE` is set). It makes them behave like Bash where agents expect it: unmatched globs are passed through, unquoted variables split into words, and one-letter aliases are removed so helper functions can use those names. Where `timeout` is missing, as on macOS, it defines a compatible function.
 - Startup avoids running external tools: `cached_init` stores the output of `brew shellenv`, starship, zoxide, wt, fnm, and the completion generators in `~/.cache/zsh/init/` and regenerates a file when its tool's binary changes. pyenv initializes on first `pyenv` call, fnm creates its per-shell multishell on first `fnm` call or Node project directory, and nvm is not loaded. Run `rm -rf ~/.cache/zsh/init` to force regeneration.
 - Plan completion uses native Zsh output when supported and falls back to Bash completion through the initialized `bashcompinit` for older CLI installations.
 - `daily` opens a dated SecondBrain note, `yy` changes directory through Yazi, `ts` and Alt+s select sesh sessions, and `gh-rate-limit` inspects GitHub limits.
@@ -212,7 +213,7 @@ When Zerobit Code's data directory exists, installation registers zb providers f
 
 Edit root `AGENTS.md` for repository guidance and `global/AGENTS.md` for the single shared policy. `claude/CLAUDE.md` contains only `@AGENTS.md`. Its sibling `claude/AGENTS.md` and the other tool instruction sources are symlinks to the shared policy. `./install.sh link` links the Codex, Copilot, and Antigravity files and backs up anything already there, then links each Claude profile's `CLAUDE.md` and `AGENTS.md` and skips a path that is not already a link. Start a new tool session to reload them.
 
-Claude installation links instructions, output styles, and the statusline script into each profile directory, and generates each profile's settings from layered fragments. MCP configuration is linked to `~/.mcp.json`.
+Claude installation links instructions, output styles, and the statusline script into each profile directory, and generates each profile's settings from layered fragments. MCP configuration is linked to `~/.mcp.json`. The RTK hook compresses Bash output, except in auto and plan mode: there, rewriting a command after the classifier has reviewed it makes Claude Code drop that call and others in the same batch.
 
 - [Claude profiles](claude/PROFILES.md): `cc` (personal, the default), `cw` (work subscription), and `cf` (Foundry) each use their own `CLAUDE_CONFIG_DIR` with separate login, settings, skills, and plugins. `./install.sh link` generates and installs all three.
 - [Codex profiles](codex/PROFILES.md): `xp` (personal, `~/.codex`) and `xf` (Foundry, `~/.codex-foundry`) use separate `CODEX_HOME` directories, so the Foundry profile never sees the personal ChatGPT login. The same `./install.sh link` step generates and links the Foundry home.
@@ -250,7 +251,7 @@ Dark Night is a separate theme; Eldritch is unchanged. Its source is the zb them
 ## Validation
 
 ```zsh
-for f in install.sh install/*.zsh zsh/*.zsh zsh/*.symlink zsh/functions/* bin/tmux-reload-all; do zsh -n "$f" || print -u2 "syntax error: $f"; done
+for f in install.sh install/*.zsh zsh/*.zsh zsh/*.symlink zsh/agent-shell zsh/functions/* bin/tmux-reload-all; do zsh -n "$f" || print -u2 "syntax error: $f"; done
 git diff --check
 luacheck config/nvim
 zsh install/agent-profiles.zsh --check

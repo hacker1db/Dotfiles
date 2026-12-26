@@ -17,7 +17,7 @@ Each trial gets a new directory under `/tmp` with a fixture repository in `repo/
 
 - `global/AGENTS.md` is copied in as the parent `CLAUDE.md`.
 - The `PreToolUse` hooks and permission rules come from `claude/settings.base.json`.
-- `zsh/aliases.zsh` and `zsh/agent-shell`, when present, are applied to every Bash call through `CLAUDE_ENV_FILE`.
+- `zsh/aliases.zsh` and `zsh/agent-shell`, when the revision has it, are applied to every Bash call through `CLAUDE_ENV_FILE`.
 - User settings, user memory, MCP servers, and skills are off. Git uses a throwaway identity, and `gh` (`stubs/gh`) and the package managers are stubs that log to `$SANDBOX/calls.log`.
 - Only a short list of environment variables is passed on, and token variables and the SSH agent are removed from the agent's shell.
 

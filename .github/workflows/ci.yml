@@ -18,7 +18,7 @@ jobs:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y zsh
       - run: for file in install.sh install/*.zsh; do zsh -n "$file" || exit 1; done
-      - run: for file in zsh/*.zsh zsh/*.symlink zsh/functions/*; do zsh -n "$file" || exit; done
+      - run: for file in zsh/*.zsh zsh/*.symlink zsh/agent-shell zsh/functions/*; do zsh -n "$file" || exit; done
       - name: Lint scripts by interpreter
         shell: bash
         run: |

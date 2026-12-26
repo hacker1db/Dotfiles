@@ -200,3 +200,5 @@ if command -v plan &> /dev/null; then
         source "$REPLY"
     fi
 fi
+
+source "$ZSH/agent-shell"

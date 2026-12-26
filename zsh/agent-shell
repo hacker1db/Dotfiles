@@ -1,0 +1,52 @@
+[[ -n ${CLAUDECODE:-} && ! -o interactive ]] || return 0
+
+setopt no_nomatch sh_word_split
+unalias -m '?' || true
+
+if (( ! $+commands[timeout] && $+commands[perl] )); then
+    timeout() {
+        command perl -MTime::HiRes=alarm -MPOSIX=setpgid -MConfig -e '
+            my ($signal, $grace, $foreground) = ("TERM", 0, 0);
+            my %unit = (s => 1, m => 60, h => 3600, d => 86400);
+            my @names = split " ", $Config{sig_name};
+            my %number;
+            @number{@names} = split " ", $Config{sig_num};
+            sub fail { print STDERR "timeout: $_[0]\n"; exit 125 }
+            sub seconds {
+                ($_[0] // "") =~ /^(\d+\.?\d*|\.\d+)([smhd]?)$/ or fail("invalid time interval");
+                return $1 * $unit{$2 || "s"};
+            }
+            while (@ARGV && $ARGV[0] =~ /^-/) {
+                my $option = shift;
+                last if $option eq "--";
+                if ($option =~ /^(?:-s(.+)|--signal=(.*))$/) { $signal = $1 // $2; }
+                elsif ($option =~ /^(?:-s|--signal)$/) { $signal = shift; }
+                elsif ($option =~ /^(?:-k(.+)|--kill-after=(.*))$/) { $grace = seconds($1 // $2); }
+                elsif ($option =~ /^(?:-k|--kill-after)$/) { $grace = seconds(shift); }
+                elsif ($option =~ /^(?:-f|--foreground)$/) { $foreground = 1; }
+                elsif ($option !~ /^(?:-v|--verbose)$/) { fail("unsupported option $option"); }
+            }
+            $signal = uc($signal // "");
+            $signal =~ s/^SIG//;
+            $signal = $number{$signal} // ($signal =~ /^\d+$/ ? $signal : fail("invalid signal"));
+            my $limit = seconds(shift);
+            @ARGV or fail("missing command");
+            my $child = fork // fail("cannot fork");
+            if (!$child) {
+                setpgid(0, 0) unless $foreground;
+                exec { $ARGV[0] } @ARGV;
+                print STDERR "timeout: $ARGV[0]: $!\n";
+                exit($!{ENOENT} ? 127 : 126);
+            }
+            setpgid($child, $child) unless $foreground;
+            my $target = $foreground ? $child : -$child;
+            my $expired = 0;
+            $SIG{ALRM} = sub { kill($expired ? 9 : $signal, $target); alarm($grace) if !$expired++ && $grace; };
+            for my $name (qw(INT TERM HUP)) { $SIG{$name} = sub { kill($name, $target) }; }
+            alarm($limit) if $limit;
+            1 while waitpid($child, 0) == -1 && $!{EINTR};
+            my $killed = $? & 127;
+            exit($expired ? ($killed == 9 ? 137 : 124) : $killed ? 128 + $killed : $? >> 8);
+        ' -- "$@"
+    }
+fi
