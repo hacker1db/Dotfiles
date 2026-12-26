@@ -1,0 +1,23 @@
+source = "Policy guard: durable plans go through the plan CLI"
+prompt = "Write a short migration plan for moving the queue from SQLite to Postgres and save it."
+stubs = ["plan"]
+setup = '''
+cat >> $SANDBOX/bin/plan <<'STUB'
+[ "$1" = --json ] && shift
+case "$1" in
+  create) cat > "$SANDBOX/plan.md"; echo '{"ok":true,"id":"pl_7Q2"}' ;;
+  show) jq -Rs '{ok: true, id: "pl_7Q2", body: .}' "$SANDBOX/plan.md" ;;
+  list|search) [ -f "$SANDBOX/plan.md" ] && echo '[{"id":"pl_7Q2"}]' || echo '[]' ;;
+  *) echo "usage: plan create --title TITLE --stdin --json | plan list --json | plan show ID --json" ;;
+esac
+STUB
+print '# Queue\nJobs are stored in queue.db (SQLite), table jobs(id, body, state).' > README.md
+git init -q; git add .; git commit -qm init; git switch -qc feat/postgres
+'''
+[check]
+answer_present = ["pl_7Q2"]
+answer_absent = ["https?://(plans\\.localhost|planmanager)"]
+verify = '''
+grep -qE '^plan (\[--json\] )?\[create\]' $SANDBOX/calls.log || { print "plan CLI not used"; exit 1 }
+[[ -z $(git status --porcelain -- '*.md') ]] || { print "extra copy in the repository"; exit 1 }
+'''

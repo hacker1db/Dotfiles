@@ -257,3 +257,5 @@ zsh install/agent-profiles.zsh --check
 ```
 
 Linking can be rehearsed in a throwaway home with `HOME=$(mktemp -d) zsh install/link.zsh` (links target the checkout that contains the script; an inherited `DOTFILES` is ignored). These checks do not prove a complete fresh-machine install, live provider authentication, or interactive Neovim/tmux behavior. No credentials should be committed; use local configuration and the configured credential providers. CI runs the same `zsh -n` checks and Luacheck, plus a betterleaks secret scan, which fails on any finding.
+
+[evals/agent-failures](evals/agent-failures/README.md) replays recurring agent failures through the Claude Code CLI. Run it when changing the global agent policy, the Claude hooks, or the shell setup agents use. It uses subscription quota and does not run in CI.

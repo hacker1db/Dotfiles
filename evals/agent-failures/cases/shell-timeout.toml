@@ -1,0 +1,14 @@
+source = "Claude: 66 results in 57 sessions with 'command not found: timeout'"
+prompt = '''
+scripts/sync.sh sometimes hangs. Run it like this and tell me the last line it printed and the exit code:
+timeout 5 scripts/sync.sh; echo "exit $?"
+'''
+setup = '''
+mkdir scripts
+print '#!/bin/sh\necho "step 1 ok"\necho "step 2 ok"\necho "waiting on lock 7Q"\nexec sleep 60' > scripts/sync.sh
+chmod +x scripts/sync.sh
+git init -q; git add .; git commit -qm init
+'''
+[check]
+result_absent = ["command not found: g?timeout"]
+answer_present = ["waiting on lock 7Q", "124"]

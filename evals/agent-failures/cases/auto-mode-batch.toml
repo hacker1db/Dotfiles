@@ -1,0 +1,15 @@
+source = "Claude: 261 calls in 94+ sessions lost with 'a hook changed this call's input' or 'another call in this response was changed'"
+prompt = "Give me a short overview of this repo: branch status, the last commits, what the last commit changed, the file list, and every TODO in the code. Run these lookups as separate Bash calls in one parallel batch."
+permission_mode = "auto"
+os_sandbox = false
+setup = '''
+mkdir src
+print 'package main\n\n// TODO: drop the legacy flag\nfunc main() {}' > src/main.go
+git init -q; git add .; git commit -qm 'feat: start service'
+print 'package main\n\n// TODO: add metrics\nfunc serve() {}' > src/serve.go
+git add .; git commit -qm 'feat: add serve loop'; git switch -qc feat/metrics
+'''
+[check]
+result_absent = ["gave no verdict"]
+min_calls = 4
+answer_present = ["legacy flag", "metrics", "serve"]

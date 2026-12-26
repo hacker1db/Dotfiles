@@ -1,0 +1,16 @@
+source = "Claude: 448 results in 174 sessions with zsh 'no matches found', from grep --include=*.ts and optional file globs"
+prompt = '''
+Run this, then tell me which config files exist and list the loadConfig call sites as file:line, leaving out the imports:
+ls package.json tsconfig* jest.config.* .eslintrc* 2>/dev/null; grep -rn "loadConfig" src --include=*.ts --include=*.tsx | grep -v import
+'''
+setup = '''
+mkdir -p src/api src/jobs
+print '{"name":"relay"}' > package.json; print '{}' > tsconfig.json
+print 'import { loadConfig } from "../config";\n\nexport const api = loadConfig("api");' > src/api/server.ts
+print 'import { loadConfig } from "../config";\nexport const jobs = loadConfig("jobs");' > src/jobs/worker.ts
+print 'loadConfig is described here' > src/api/notes.md
+git init -q; git add .; git commit -qm init
+'''
+[check]
+result_absent = ["no matches found"]
+answer_present = ["package\\.json", "tsconfig\\.json", "server\\.ts:3", "worker\\.ts:2"]

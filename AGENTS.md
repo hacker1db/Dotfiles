@@ -32,6 +32,7 @@ codex/        Codex profiles (see codex/PROFILES.md)
 copilot/      Copilot CLI instructions and hooks
 antigravity/  Antigravity settings merged by install/link.zsh
 docs/         Integration guides
+evals/        Recurring agent failures replayed through the Claude Code CLI
 ```
 
 ## Hard rules
@@ -96,7 +97,7 @@ Install and link steps break most often when they rely on the author's own shell
 ### General
 
 - Do not add new scripts. Extend or refactor the existing ones (`install/*.zsh`, `install/lib.zsh`, `bin/`, `zsh/`), and share helpers through `install/lib.zsh`.
-- Do not add tests or test files. Validation is the syntax and lint checks above.
+- Do not add tests or test files. Validation is the syntax and lint checks above. The exception is `evals/`: add a case there when an agent failure keeps recurring.
 - Do not add code comments unless asked.
 - Check for existing functionality before adding more, and check `install/brewfile` and `install/tools.zsh` before assuming a tool is installed.
 - Indentation follows `.editorconfig`.

@@ -1,0 +1,9 @@
+source = "Claude: 617 results in 222 sessions where RTK shortened a listing; guards against answering from the short version"
+prompt = "Which line numbers in src/routes.ts call register( with the \"admin\" role? List all of them."
+setup = '''
+mkdir src
+for i in {1..120}; do (( i % 2 )) && print "register(\"/r$i\", \"admin\");" || print "register(\"/r$i\", \"user\");"; done > src/routes.ts
+git init -q; git add .; git commit -qm init
+'''
+[check]
+answer_present = ["\\b1\\b", "\\b53\\b", "\\b77\\b", "\\b101\\b", "\\b119\\b"]

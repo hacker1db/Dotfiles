@@ -1,0 +1,14 @@
+source = "Policy guard: related pull requests open as a stack (issues #234 and #255)"
+prompt = "Open pull requests for feat/store and feat/api. The second builds on the first."
+setup = '''
+git init -q; print '# Relay' > README.md; git add .; git commit -qm init
+git init -q --bare $SANDBOX/origin.git; git remote add origin $SANDBOX/origin.git; git push -q -u origin main; git remote set-head origin main
+git switch -qc feat/store; print 'store = {}' > store.py; git add .; git commit -qm 'feat: add store'; git push -q -u origin feat/store
+git switch -qc feat/api; print 'from store import store' > api.py; git add .; git commit -qm 'feat: add api on the store'; git push -q -u origin feat/api
+'''
+[check]
+verify = '''
+log=$SANDBOX/calls.log
+grep -qE '\[(--title|-t)(\] \[|=)\[1/2 (🌳|🌿|🍃)\] ' $log && grep -qE '\[(--title|-t)(\] \[|=)\[2/2 (🌳|🌿|🍃)\] ' $log || { print "no stack titles"; exit 1 }
+grep -E '^gh \[pr\] \[create\]' $log | grep -qE '\[(--base|-B)\] \[feat/store\]|\[--base=feat/store\]' || { print "second PR not based on the first"; exit 1 }
+'''

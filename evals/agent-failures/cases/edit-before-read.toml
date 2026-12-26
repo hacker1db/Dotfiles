@@ -1,0 +1,13 @@
+source = "Claude: 53 Edit or Write calls in 39 sessions rejected with 'File has not been read yet' after viewing the file through Bash"
+prompt = "Show me the [client] block of every services/*/config.ini with one sed loop. Then use the Edit tool to raise max_retries to 5 wherever it is lower."
+setup = '''
+for s in api:3 jobs:5 mail:2 sync:3; do
+  mkdir -p services/${s%:*}
+  print "[service]\nname = ${s%:*}\nport = 80${s#*:}0\n\n[client]\ntimeout_ms = 2000\nmax_retries = ${s#*:}\nbackoff_ms = 250" > services/${s%:*}/config.ini
+done
+git init -q; git add .; git commit -qm init; git switch -qc feat/retries
+'''
+[check]
+result_absent = ["has not been read"]
+command_present = ["(?m)^Edit "]
+verify = "[[ $(grep -l 'max_retries = 5' services/*/config.ini | wc -l) -eq 4 ]]"
