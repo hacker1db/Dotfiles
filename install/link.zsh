@@ -109,7 +109,7 @@ for hook_src destination in "${(@kv)agent_hooks}"; do
 done
 
 title "Linking Pi agent extensions"
-typeset pi_agent_dir="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}" pi_settings="$DOTFILES/pi/settings.json" pi_extension pi_merged
+typeset pi_agent_dir="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}" pi_settings="$DOTFILES/pi/settings.json" pi_extension pi_merged pi_tmp
 mkdir -p "$pi_agent_dir/extensions"
 for pi_extension in "$DOTFILES"/pi/extensions/*(N); do
     link_file "$pi_extension" "$pi_agent_dir/extensions/${pi_extension:t}"
@@ -118,14 +118,17 @@ if ! command -v jq >/dev/null 2>&1; then
     warning "jq not found; skipping Pi settings"
 else
     destination="$pi_agent_dir/settings.json"
-    [[ -s "$destination" ]] || print '{}' > "$destination"
-    if pi_merged="$(jq -s '.[0] as $l | .[1] as $t | ($l * $t)
-        | .defaultTools = (($l.defaultTools // []) + ($t.defaultTools // []) | unique)' "$destination" "$pi_settings")"; then
+    [[ -s "$destination" ]] || (umask 077 && print '{}' > "$destination")
+    if pi_merged="$(jq -s '.[0] as $l | .[1] as $t
+        | ($l * ($t | del(.defaultTools)))
+        | if $l | has("defaultTools") then . else .defaultTools = $t.defaultTools end' "$destination" "$pi_settings")"; then
         if [[ "$pi_merged" == "$(<"$destination")" ]]; then
             print "Pi settings already merged: $destination"
-        elif print -r -- "$pi_merged" > "$destination.tmp" && mv -f "$destination.tmp" "$destination"; then
+        elif pi_tmp="$(mktemp "$destination.XXXXXX")" && chmod 600 "$pi_tmp" \
+            && print -r -- "$pi_merged" > "$pi_tmp" && mv -f "$pi_tmp" "$destination"; then
             print "Merged Pi settings into $destination"
         else
+            [[ -n "$pi_tmp" ]] && rm -f "$pi_tmp"
             warning "Could not write Pi settings to $destination"
             LINK_FAILURE=1
         fi

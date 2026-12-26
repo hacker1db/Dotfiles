@@ -60,9 +60,12 @@ function totals(ctx: ExtensionContext): Totals {
             }
         } else if (msg.role === "toolResult" && !msg.isError) {
             if (msg.toolName === "edit" && typeof msg.details?.patch === "string") {
+                let inHunk = false;
                 for (const line of msg.details.patch.split("\n")) {
-                    if (line.startsWith("+") && !line.startsWith("+++")) t.added++;
-                    else if (line.startsWith("-") && !line.startsWith("---")) t.removed++;
+                    if (line.startsWith("diff ")) inHunk = false;
+                    else if (line.startsWith("@@")) inHunk = true;
+                    else if (inHunk && line.startsWith("+")) t.added++;
+                    else if (inHunk && line.startsWith("-")) t.removed++;
                 }
             } else if (msg.toolName === "write") {
                 const content = writeArgs.get(msg.toolCallId);
@@ -73,11 +76,16 @@ function totals(ctx: ExtensionContext): Totals {
     return t;
 }
 
-function render(width: number, ctx: ExtensionContext, branch: string | null, thinking: string): string {
+function plain(text: string): string {
+    return text.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
+}
+
+function render(width: number, ctx: ExtensionContext, rawBranch: string | null, thinking: string): string {
     const parts: string[] = [];
     const add = (s: string) => parts.push(s);
 
-    const model = ctx.model?.name ?? ctx.model?.id ?? "no model";
+    const model = plain(ctx.model?.name ?? ctx.model?.id ?? "no model");
+    const branch = rawBranch === null ? null : plain(rawBranch);
     const identity = /opus/i.test(model) ? "" : `${modelIcon(model)} ${MAGENTA}${model}${RESET}`;
 
     const t = totals(ctx);
