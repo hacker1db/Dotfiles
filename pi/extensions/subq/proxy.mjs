@@ -3,7 +3,11 @@ import { timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { Readable } from "node:stream";
 
-const UPSTREAM = "https://api.subq.ai";
+const ROUTES = new Map([
+    ["GET /v1/models", "https://api.subq.ai/v1/models"],
+    ["POST /v1/chat/completions", "https://api.subq.ai/v1/chat/completions"],
+    ["POST /v1/systemone", "https://api.subq.ai/v1/systemone"],
+]);
 const OP_TIMEOUT_MS = 30_000;
 const TOKEN = process.env.SUBQ_PROXY_TOKEN ?? "";
 const OP_REF = process.env.SUBQ_OP_REF ?? "";
@@ -28,7 +32,7 @@ const DROP_RESPONSE_HEADERS = new Set(["connection", "keep-alive", "transfer-enc
 
 function readKey(signal) {
     return new Promise((resolve, reject) => {
-        execFile(
+        const child = execFile(
             "op",
             ["read", "--no-newline", OP_REF],
             { timeout: OP_TIMEOUT_MS, signal, env: { ...process.env, OP_FORMAT: "" } },
@@ -38,6 +42,7 @@ function readKey(signal) {
                 else resolve(key);
             },
         );
+        child.stdin?.end();
     });
 }
 
@@ -55,7 +60,14 @@ function fail(res, status, message) {
 
 const server = createServer(async (req, res) => {
     if (!authorized(req.headers.authorization)) return fail(res, 401, "invalid proxy token");
-    if (!req.url?.startsWith("/v1/")) return fail(res, 404, "only /v1/* is proxied");
+    let pathname;
+    try {
+        pathname = new URL(req.url ?? "", "http://127.0.0.1").pathname;
+    } catch {
+        return fail(res, 400, "invalid request path");
+    }
+    const target = ROUTES.get(`${req.method} ${pathname}`);
+    if (!target) return fail(res, 404, "route not allowed by the SubQ proxy");
 
     const abort = new AbortController();
     res.on("close", () => {
@@ -76,14 +88,15 @@ const server = createServer(async (req, res) => {
     headers.authorization = `Bearer ${key}`;
     key = undefined;
 
-    const hasBody = req.method !== "GET" && req.method !== "HEAD";
+    const hasBody = req.method === "POST";
     let upstream;
     try {
-        upstream = await fetch(UPSTREAM + req.url, {
+        upstream = await fetch(target, {
             method: req.method,
             headers,
             body: hasBody ? Readable.toWeb(req) : undefined,
             duplex: hasBody ? "half" : undefined,
+            redirect: "error",
             signal: abort.signal,
         });
     } catch {

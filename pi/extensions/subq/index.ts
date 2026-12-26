@@ -79,6 +79,7 @@ function startProxy(token: string, opRef: string): Promise<{ child: ChildProcess
     const child = spawn(process.execPath, [join(here, "proxy.mjs")], {
         env: { ...process.env, SUBQ_PROXY_TOKEN: token, SUBQ_OP_REF: opRef },
         stdio: ["pipe", "pipe", "ignore"],
+        detached: true,
     });
     child.unref();
     (child.stdin as unknown as { unref?: () => void })?.unref?.();
@@ -91,6 +92,10 @@ function startProxy(token: string, opRef: string): Promise<{ child: ChildProcess
         child.once("exit", (code) => {
             clearTimeout(timer);
             reject(new Error(`proxy exited (${code})`));
+        });
+        child.once("error", (err) => {
+            clearTimeout(timer);
+            reject(err);
         });
         createInterface({ input: child.stdout! }).once("line", (line) => {
             const port = Number(/^PORT (\d+)$/.exec(line)?.[1]);
@@ -119,7 +124,13 @@ export default async function subq(pi: ExtensionAPI) {
         console.warn(`[subq] provider disabled: ${(err as Error).message}`);
         return;
     }
-    process.once("exit", () => proxy.child.kill());
+    const stopProxy = () => {
+        process.off("exit", stopProxy);
+        proxy.child.stdin?.destroy();
+        proxy.child.kill();
+    };
+    process.once("exit", stopProxy);
+    pi.on("session_shutdown", async () => stopProxy());
 
     const baseUrl = `http://127.0.0.1:${proxy.port}/v1`;
 
@@ -140,7 +151,9 @@ export default async function subq(pi: ExtensionAPI) {
                 });
                 if (!res.ok) return STATIC_MODELS;
                 const body = (await res.json()) as { data?: Array<{ id?: string }> };
-                const ids = (body.data ?? []).map((m) => m.id).filter((id): id is string => typeof id === "string");
+                const ids = (body.data ?? [])
+                    .map((m) => m.id)
+                    .filter((id): id is string => typeof id === "string" && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(id));
                 const savant = ids.filter((id) => id.startsWith(CHAT_MODEL_PREFIX));
                 const snap = ids.filter((id) => id.startsWith(DECISION_MODEL_PREFIX));
                 return [
