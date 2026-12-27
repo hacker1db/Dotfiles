@@ -3,11 +3,53 @@ root = true
 [*]
 indent_style = space
 indent_size = 4
+end_of_line = lf
+insert_final_newline = true
 
 [{*.rb,Rakefile}]
 indent_style = space
 indent_size = 2
 
-[*.snippets]
+[*.{json,md,mjs,scm,yaml,yml}]
+indent_size = 2
+
+[{devcontainer.json,.markdownlint.yaml}]
+indent_size = 4
+
+[config/{gh-dash/config,tmux/tmux-nerd-font-window-name}.yml]
+indent_size = 4
+
+[{.luacheckrc,bordersrc,brewfile,gitmux.conf}]
+indent_size = 2
+
+[bin/{current-song,e,gbrt,git-bare-clone,recategorize.sh,sketchybar-fleet-watch,tmux-git-status,zbm}]
+indent_size = 2
+
+[claude/statusline-command.sh]
+indent_size = 2
+
+[config/sketchybar/**]
+indent_size = 2
+
+[config/rex/init.lua]
+indent_size = 2
+
+[config/nvim/lua/{pr_review,zb,core/colors}/*.lua]
+indent_size = 2
+
+[config/nvim/lua/{autocmds/markdown,core/highlights}.lua]
+indent_size = 2
+
+[config/nvim/lua/plugins/{extra/openlink,extra/zb,git/pr-review,ui/noice,ui/smear-cursor,ui/snacks}.lua]
+indent_size = 2
+
+[zsh/functions/{_zbm,gh-rate-limit}]
+indent_size = 2
+
+[{*.snippets,run-hooks.sh}]
+indent_style = tab
+indent_size = 4
+
+[zsh/functions/yy]
 indent_style = tab
 indent_size = 4
