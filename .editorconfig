@@ -43,13 +43,13 @@ indent_size = 2
 [config/nvim/lua/plugins/{extra/openlink,extra/zb,git/pr-review,ui/noice,ui/smear-cursor,ui/snacks}.lua]
 indent_size = 2
 
-[zsh/functions/{_zbm,gh-rate-limit}]
+[zsh/functions/_zbm]
 indent_size = 2
 
-[{*.snippets,run-hooks.sh}]
+[*.snippets]
 indent_style = tab
 indent_size = 4
 
-[zsh/functions/yy]
+[{git/templates/hooks/*,zsh/functions/yy}]
 indent_style = tab
 indent_size = 4
