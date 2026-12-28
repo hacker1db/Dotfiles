@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "t3": {
+      "type": "http",
+      "url": "http://localhost:3773/mcp",
+      "tools": ["*"]
+    }
+  }
+}

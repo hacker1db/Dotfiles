@@ -226,6 +226,22 @@ Claude installation links instructions, output styles, and the statusline script
   - `statusline.ts` replaces Pi's footer with the Claude Code status line layout (branch, model, cost, lines changed, context gauge, thinking level). `/statusline` toggles it.
 - Workflow slash commands (reviews, GitHub/Azure DevOps, security, notes, reading, writing) come from the skills repository through skillctl, not from command files here.
 
+### T3 Code MCP server
+
+`./install.sh link` registers T3 Code's local MCP endpoint, `http://localhost:3773/mcp`, under the name `t3` in each tool, so an agent running outside T3 Code can start and read T3 threads. An existing `t3` entry in a machine-owned file is left alone. The endpoint uses OAuth, and the dotfiles hold no tokens: sign in once per tool on each machine, with T3 Code running, and choose the access level on its approval page.
+
+| Tool | Tracked source | Installed to | One-time sign-in |
+| --- | --- | --- | --- |
+| Claude Code | `claude/mcp.json` | `~/.mcp.json` (link), enabled in each profile by `claude/settings.base.json` | `claude-personal mcp login t3`, `claude-subscription mcp login t3`, `claude-foundry mcp login t3` |
+| Codex (personal) | `codex/profiles/foundry/config.toml` (`[mcp_servers.t3]`) | appended to `~/.codex/config.toml` | `codex mcp login t3` |
+| Codex (Foundry) | `codex/profiles/foundry/config.toml` | generated `~/.codex-foundry/config.toml` | `codex-foundry mcp login t3` |
+| Copilot CLI | `copilot/mcp-config.json` | merged into `~/.copilot/mcp-config.json` | `/mcp auth t3` in a session |
+| Antigravity CLI | `antigravity/mcp_config.json` | merged into `~/.gemini/config/mcp_config.json` | `/mcp` in a session, then authenticate `t3` |
+
+Pi and OpenCode are not registered: Pi's MCP support is unverified, and OpenCode's config is not tracked here.
+
+Sessions inside T3 Code already have the built-in `t3-code` server (`mcp__t3-code__*` tools). They may also load `t3`, which shows the same tools twice; the global policy tells agents to use only the built-in ones there, and `t3` only outside T3 Code.
+
 ### Fleet agent orchestration
 
 Agent sessions across Claude Code, Codex, and Copilot are monitored with [Fleet](https://github.com/nicknisi/fleet), Nick Nisi's tmux agent dashboard, installed from his `nicknisi/formulae` Homebrew tap via the Brewfile. The tmux keybindings and sketchybar wiring here (`bin/sketchybar-fleet-watch`, the fleet block in `config/tmux/tmux.conf`) are adapted from [nicknisi/dotfiles](https://github.com/nicknisi/dotfiles) (MIT). `./install.sh link` wires the fleet hooks into each Claude profile and Codex; Copilot is tracked by process discovery. See [Fleet integration](docs/fleet.md).

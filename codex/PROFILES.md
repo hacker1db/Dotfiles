@@ -27,6 +27,10 @@ The link step sets the personal profile's Vim default in its local `config.toml`
 | Launcher | `bin/codex-foundry` |
 | Installer | `install/agent-profiles.zsh` (part of `./install.sh link`), shared with the Claude profiles |
 
+The template registers the `t3` MCP server, and the link step appends the same entry to the personal
+`~/.codex/config.toml` when it has none. Sign in once per home; see
+[T3 Code MCP server](../README.md#t3-code-mcp-server).
+
 The generated config is the template plus the plan library under
 `sandbox_workspace_write.writable_roots`, built from `$HOME` at install time. Codex writes hook
 trust and project trust back into `config.toml`; that lands below the marker line in the generated
