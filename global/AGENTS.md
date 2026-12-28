@@ -111,6 +111,14 @@ The user works mainly in T3 Code, across several linked machines, and often dict
 
 `mcp__t3-code__*` tools (server `t3-code`) exist only inside T3 Code. When they are present, use only them, from the originating thread, so child threads group automatically; ignore the duplicates from the external `t3` server. Without them you are outside T3 Code: use `t3` only when the user asks for a T3 action. Search deferred tools before deciding that either is missing. If no T3 tool is available, say so in one line and use the host's native equivalent.
 
+The user wants the thread they type in to stay free for the next instruction, whichever provider or model it runs. Inside T3 Code, the following is their standing request for threads, so do not wait to be asked in the chat:
+
+- In a thread the user started, do not edit files, commit, push, or run commands that change state. Hand each independent workstream that changes something to a visible child thread in this thread's group, following the `t3-threads` skill, and keep this thread's provider and model unless the user names another.
+- Answer questions, read, search, plan, and review in the thread the user started. Only work that changes something is handed off.
+- After launching, reply with the thread links and end the turn. Do not block this thread waiting on a child. Read and consolidate the results when T3 reports a child finished or when the user asks.
+- A thread that another thread launched does the work itself. It launches nothing further unless its brief allows it.
+- If the thread tools are missing or fail, use `delegate_task` instead. If that is unavailable too, say so and ask before doing the work in this thread.
+
 T3 features never relax a rule in this policy: worktrees still come from `wt`, the default branch stays unedited, installs need approval, and the vault stays read-only.
 
 ### Opening files
