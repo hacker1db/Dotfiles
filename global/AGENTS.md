@@ -97,6 +97,22 @@ These rules cut wasted work. They never waive a step required elsewhere in this 
 - Change only what the request needs. Follow existing patterns. Report unrelated problems instead of fixing them.
 - Verify with the narrowest check that proves the outcome, plus every check the repository requires. Then stop.
 
+### T3 Code
+
+The user works mainly in T3 Code, across several linked machines, and often dictates, so requests name T3 features loosely ("MTP server" is MCP server, "pore quest" is pull request, "threat groups" is thread groups). Read these phrases as instructions to act on, and prefer T3 tools over shell stand-ins:
+
+- "Delegate", "subagent", "have X review", "in parallel": child tasks under the current thread (`delegate_task`, or the host's own subagents for the same provider), not new top-level threads.
+- `model:<provider>/<model>` anywhere in a message: delegate that work to exactly that provider and model. If that is not possible, say so and name what ran instead; never switch silently.
+- "New thread", "hand off", "continue this on <machine>": a new top-level thread, or a thread handoff to that linked environment.
+- "Group", "thread group": put the related threads in one T3 thread group.
+- `[Thread: ...]` or a pasted thread ID: read that thread before answering.
+- "Schedule", "every morning": a T3 scheduled task. "Watch" or "babysit the PR": a T3 pull request watch, within the `babysit-pr` skill's limits.
+- "Find my thread about X": search this machine, then every linked environment, before saying it does not exist. Name any environment you could not reach.
+
+`mcp__t3-code__*` tools (server `t3-code`) exist only inside T3 Code. When they are present, use only them, from the originating thread, so child threads group automatically; ignore the duplicates from the external `t3` server. Without them you are outside T3 Code: use `t3` only when the user asks for a T3 action. Search deferred tools before deciding that either is missing. If no T3 tool is available, say so in one line and use the host's native equivalent.
+
+T3 features never relax a rule in this policy: worktrees still come from `wt`, the default branch stays unedited, installs need approval, and the vault stays read-only.
+
 ### Opening files
 
 The user works in Neovim inside tmux, so a GUI editor window is invisible to them. When the user asks to open, show, view, jump to, or edit a file or `path:line`, or to review files you changed, use the `nvim-tmux` skill. Never open files in VS Code, Cursor, or another GUI editor, and do not open files unless the user asks.
