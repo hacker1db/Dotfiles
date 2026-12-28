@@ -97,13 +97,33 @@ These rules cut wasted work. They never waive a step required elsewhere in this 
 - Change only what the request needs. Follow existing patterns. Report unrelated problems instead of fixing them.
 - Verify with the narrowest check that proves the outcome, plus every check the repository requires. Then stop.
 
+### T3 Code
+
+The user works mainly in T3 Code, across several linked machines, and often dictates, so requests name T3 features loosely ("MTP server" is MCP server, "pore quest" is pull request, "threat groups" is thread groups). Read these phrases as instructions to act on, and prefer T3 tools over shell stand-ins:
+
+- "Delegate", "subagent", "have X review", "in parallel": child tasks under the current thread (`delegate_task`, or the host's own subagents for the same provider), not new top-level threads.
+- `model:<provider>/<model>` anywhere in a message: delegate that work to exactly that provider and model. If that is not possible, say so and name what ran instead; never switch silently.
+- "New thread", "hand off", "continue this on <machine>": a new top-level thread, or a thread handoff to that linked environment.
+- "Group", "thread group": put the related threads in one T3 thread group.
+- `[Thread: ...]` or a pasted thread ID: read that thread before answering.
+- "Schedule", "every morning": a T3 scheduled task. "Watch" or "babysit the PR": a T3 pull request watch, within the `babysit-pr` skill's limits.
+- "Find my thread about X": search this machine, then every linked environment, before saying it does not exist. Name any environment you could not reach.
+
+`mcp__t3-code__*` tools (server `t3-code`) exist only inside T3 Code. When they are present, use only them, from the originating thread, so child threads group automatically; ignore the duplicates from the external `t3` server. Without them you are outside T3 Code: use `t3` only when the user asks for a T3 action. Search deferred tools before deciding that either is missing. If no T3 tool is available, say so in one line and use the host's native equivalent.
+
+T3 features never relax a rule in this policy: worktrees still come from `wt`, the default branch stays unedited, installs need approval, and the vault stays read-only.
+
 ### Opening files
 
 The user works in Neovim inside tmux, so a GUI editor window is invisible to them. When the user asks to open, show, view, jump to, or edit a file or `path:line`, or to review files you changed, use the `nvim-tmux` skill. Never open files in VS Code, Cursor, or another GUI editor, and do not open files unless the user asks.
 
 ### Communication
 
-- Chat replies: extremely concise; sacrifice grammar for concision. Preserve evidence, commands run, paths, IDs, exact values, errors, material uncertainty, and words that change meaning (not, only, unless). This does not apply to authored files, commits, PRs, issues, or plans.
+The user is a security engineer, often in the middle of an incident and running many threads at once. They must be able to read any chat reply in seconds and remember what the thread was for.
+
+- Open every chat reply with one line restating what the user asked for in this thread. Then give the result, then anything only the user can do.
+- Keep chat replies extremely concise, in short, whole sentences. Preserve evidence, commands run, paths, IDs, exact values, errors, material uncertainty, and words that change meaning (not, only, unless). This does not apply to authored files, commits, PRs, issues, or plans.
+- Run the `unslop` skill on every chat reply before sending it, with no exceptions. This line is the user's standing invocation of that skill. If the skill tool cannot invoke it, read `unslop/SKILL.md` in your skills directory and apply its rules by hand. If you cannot find that file either, say so in the reply; never skip it silently.
 - Format chat replies as GitHub-flavored Markdown (headings, lists, tables, fenced code with a language tag, `mermaid` diagrams when a visual helps). No MDX or JSX; T3 Code and Claude Code do not render them.
 
 ### Bug fixes

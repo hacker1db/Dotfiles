@@ -192,6 +192,7 @@ fi
 
 typeset -U path
 path=("$HOME/.local/bin" $path)
+[[ -d "$DOTFILES/bin/shims" ]] && path=("$DOTFILES/bin/shims" $path)
 export PATH
 if command -v plan &> /dev/null; then
     if cached_init plan-completion plan plan completion zsh; then

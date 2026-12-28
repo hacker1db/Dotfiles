@@ -310,6 +310,10 @@ for profile in foundry; do
     target="$codex_generated/$profile.toml"
     [[ ! -L "$dir" ]] || die "Refusing symlinked profile directory: $dir"
     want="$(build_codex "$profile")"
+    if state_part "$target" | grep -q '^\[mcp_servers\.t3\]'; then
+        problem "codex $profile: remove [mcp_servers.t3] below the marker line in $target, then rerun; the template now sets it"
+        continue
+    fi
 
     if [[ "$check" -eq 1 ]]; then
         [[ -d "$dir" && "$(mode_of "$dir")" == 700 ]] || problem "codex $profile: $dir must exist with mode 700"

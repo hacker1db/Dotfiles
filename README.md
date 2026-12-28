@@ -168,6 +168,7 @@ Configuration: `config/nvim/`. lazy.nvim imports `lua/plugins/` and its `extra`,
 | Completion | blink.cmp, LuaSnip, Copilot completion integration |
 | LSP | mason.nvim, lspconfig, lspsaga; TypeScript tools, gopls, Lua, Python, Terraform, Docker, YAML, markdown-oxide, and harper-ls |
 | Formatting/linting | conform.nvim and nvim-lint |
+| Indentation | 4 spaces by default; a project's `.editorconfig` overrides it through Neovim's built-in support (on by default, no plugin). Prettier, StyLua, and shfmt read the same file when formatting on save |
 | Navigation/UI | Snacks explorer, picker, dashboard, notifier, indent, terminal, and zen; lualine, noice, which-key, trouble |
 | Git | Fugitive, Gitsigns, Neogit, Octo; Telescope Git pickers and Snacks Git views |
 | Editing | mini.ai, mini.comment, mini.icons, mini.pairs, mini.surround; Treesitter context, textobjects, and autotag |
@@ -213,13 +214,34 @@ When Zerobit Code's data directory exists, installation registers zb providers f
 
 Edit root `AGENTS.md` for repository guidance and `global/AGENTS.md` for the single shared policy. `claude/CLAUDE.md` contains only `@AGENTS.md`. Its sibling `claude/AGENTS.md` and the other tool instruction sources are symlinks to the shared policy. `./install.sh link` links the Codex, Copilot, and Antigravity files and backs up anything already there, then links each Claude profile's `CLAUDE.md` and `AGENTS.md` and skips a path that is not already a link. Start a new tool session to reload them.
 
-Claude installation links instructions, output styles, and the statusline script into each profile directory, and generates each profile's settings from layered fragments. MCP configuration is linked to `~/.mcp.json`. The RTK hook compresses Bash output, except in auto and plan mode: there, rewriting a command after the classifier has reviewed it makes Claude Code drop that call and others in the same batch.
+Claude installation links instructions, output styles, and the statusline script into each profile directory, and generates each profile's settings from layered fragments. The base layer sets `autoCompactEnabled` to `false`, which also turns off idle compaction, so the host (T3 Code) or a manual `/compact` decides when a session compacts. MCP configuration is linked to `~/.mcp.json`. The RTK hook compresses Bash output, except in auto and plan mode: there, rewriting a command after the classifier has reviewed it makes Claude Code drop that call and others in the same batch.
 
 - [Claude profiles](claude/PROFILES.md): `cc` (personal, the default), `cw` (work subscription), and `cf` (Foundry) each use their own `CLAUDE_CONFIG_DIR` with separate login, settings, skills, and plugins. `./install.sh link` generates and installs all three.
 - [Codex profiles](codex/PROFILES.md): `xp` (personal, `~/.codex`) and `xf` (Foundry, `~/.codex-foundry`) use separate `CODEX_HOME` directories, so the Foundry profile never sees the personal ChatGPT login. The same `./install.sh link` step generates and links the Foundry home.
 - Antigravity CLI: `ay` runs `agy --mode auto --sandbox` (classifier-approved tool use with terminal restrictions, not `--dangerously-skip-permissions`); `ayc` continues the last conversation.
 - Antigravity settings: `./install.sh link` merges `antigravity/antigravity-settings.json` (Auto mode, theme, sandbox, permission rules; plain `git push` has no explicit `ask` rule, though the sandbox can still prompt for network access; force, delete, mirror, prune, refspec, and pushes naming `main` or `master` are denied; retired push rules are removed from existing installs) into `~/.gemini/antigravity-cli/settings.json` and into each Zerobit Antigravity provider's `antigravity-acp/settings.json`, because Zerobit runs Antigravity with its own `--gemini-dir`. The files stay machine-owned since `agy` rewrites them; tracked keys win, and tracked permission rules are added to local ones. Zerobit creates its provider directory at first Antigravity sign-in, so rerun `link` after signing in on a new machine.
+- Antigravity shim: `bin/shims/agy` sits first on `PATH` and merges the same tracked settings into the `--gemini-dir` profile each time T3 Code or Zerobit starts `agy acp`, because both rewrite that profile's `settings.json` with only the sign-in method before every session. Every other `agy` call passes straight through. A T3 Code managed Antigravity runtime or a custom executable path bypasses the shim.
+- OpenCode (`oc`): `./install.sh tools` installs it from Homebrew, and `./install.sh link` links `opencode/opencode.json` to `~/.config/opencode/opencode.json`. The rules allow by default, then carry the Claude profiles' shell `ask` and `deny` lists from `claude/settings.base.json`, and deny any shell command that names a protected credential path. Keep the two lists in step when either changes. The directory stays machine-owned because OpenCode writes state there.
+- Pi agent (`pi`): `./install.sh link` links each entry in `pi/extensions/` into `~/.pi/agent/extensions/` (or `$PI_CODING_AGENT_DIR/extensions/`) and merges `pi/settings.json` into Pi's `settings.json`, which stays machine-owned because Pi rewrites it. Tracked keys win, except `defaultTools`, which is set only when the local file has none, so a machine's own tool selection is never changed. The tracked setting enables the `codemode` tool.
+  - `subq/` adds the `subq` provider for [SubQ](https://subq.ai): Savant (`subq/subq-savant-1.4`, chat, 4M context, OpenAI Chat Completions) and Snap (`subq-snap-1.3`, a decision model reached from `codemode` with `models.classify`). Newer model IDs are discovered from `GET /v1/models`. The API key never enters Pi: the extension starts `proxy.mjs`, a child process on `127.0.0.1`, and gives Pi only a random per-session token. For each request the proxy checks that token, allows only `GET /v1/models`, `POST /v1/chat/completions`, and `POST /v1/systemone`, runs `op read` for the key, and forwards to `https://api.subq.ai` without following redirects. The extension stops the proxy when Pi quits, reloads, or switches sessions. The key is not cached, logged, or written to disk. The 1Password reference defaults to `op://Automation/subq/credential`; set `SUBQ_OP_REF` in `~/.localrc` to use another. Without a signed-in `op`, requests fail with a 502 from the proxy.
+  - `statusline.ts` replaces Pi's footer with the Claude Code status line layout (branch, model, cost, lines changed, context gauge, thinking level). `/statusline` toggles it.
 - Workflow slash commands (reviews, GitHub/Azure DevOps, security, notes, reading, writing) come from the skills repository through skillctl, not from command files here.
+
+### T3 Code MCP server
+
+`./install.sh link` registers T3 Code's local MCP endpoint, `http://localhost:3773/mcp`, under the name `t3` in each tool, so an agent running outside T3 Code can start and read T3 threads. An existing `t3` entry in a machine-owned file is left alone. The endpoint uses OAuth, and the dotfiles hold no tokens: sign in once per tool on each machine, with T3 Code running, and choose the access level on its approval page.
+
+| Tool | Tracked source | Installed to | One-time sign-in |
+| --- | --- | --- | --- |
+| Claude Code | `claude/mcp.json` | `~/.mcp.json` (link), enabled in each profile by `claude/settings.base.json` | `claude-personal mcp login t3`, `claude-subscription mcp login t3`, `claude-foundry mcp login t3` |
+| Codex (personal) | `codex/profiles/foundry/config.toml` (`[mcp_servers.t3]`) | appended to `~/.codex/config.toml` | `codex mcp login t3` |
+| Codex (Foundry) | `codex/profiles/foundry/config.toml` | generated `~/.codex-foundry/config.toml` | `codex-foundry mcp login t3` |
+| Copilot CLI | `copilot/mcp-config.json` | merged into `~/.copilot/mcp-config.json` | `/mcp auth t3` in a session |
+| Antigravity CLI | `antigravity/mcp_config.json` | merged into `~/.gemini/config/mcp_config.json` | `/mcp` in a session, then authenticate `t3` |
+
+Pi and OpenCode are not registered: Pi's MCP support is unverified, and OpenCode's config is not tracked here.
+
+Sessions inside T3 Code already have the built-in `t3-code` server (`mcp__t3-code__*` tools). They may also load `t3`, which shows the same tools twice; the global policy tells agents to use only the built-in ones there, and `t3` only outside T3 Code.
 
 ### Fleet agent orchestration
 

@@ -30,7 +30,9 @@ global/       AGENTS.md: the global agent policy every agent tool links to
 claude/       Claude Code profiles (see claude/PROFILES.md)
 codex/        Codex profiles (see codex/PROFILES.md)
 copilot/      Copilot CLI instructions and hooks
-antigravity/  Antigravity settings merged by install/link.zsh
+pi/           Pi agent extensions and settings merged by install/link.zsh
+antigravity/  Antigravity settings and merge filter, used by install/link.zsh and bin/shims/agy
+opencode/     OpenCode config linked to ~/.config/opencode/opencode.json
 docs/         Integration guides
 evals/        Recurring agent failures replayed through the Claude Code CLI
 ```
