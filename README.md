@@ -167,6 +167,7 @@ Configuration: `config/nvim/`. lazy.nvim imports `lua/plugins/` and its `extra`,
 | Completion | blink.cmp, LuaSnip, Copilot completion integration |
 | LSP | mason.nvim, lspconfig, lspsaga; TypeScript tools, gopls, Lua, Python, Terraform, Docker, YAML, markdown-oxide, and harper-ls |
 | Formatting/linting | conform.nvim and nvim-lint |
+| Indentation | 4 spaces by default; a project's `.editorconfig` overrides it through Neovim's built-in support (on by default, no plugin). Prettier, StyLua, and shfmt read the same file when formatting on save |
 | Navigation/UI | Snacks explorer, picker, dashboard, notifier, indent, terminal, and zen; lualine, noice, which-key, trouble |
 | Git | Fugitive, Gitsigns, Neogit, Octo; Telescope Git pickers and Snacks Git views |
 | Editing | mini.ai, mini.comment, mini.icons, mini.pairs, mini.surround; Treesitter context, textobjects, and autotag |
