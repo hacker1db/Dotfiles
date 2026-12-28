@@ -69,6 +69,21 @@ else
     done
 fi
 
+title "Linking OpenCode config"
+typeset opencode_dir="$HOME/.config/opencode" opencode_target
+if [[ -L "$opencode_dir" && ! -e "$opencode_dir" ]]; then
+    opencode_target="$(readlink "$opencode_dir")"
+    if [[ "$opencode_target" == */config/opencode ]] && rm "$opencode_dir"; then
+        print "Removed stale link $opencode_dir (-> $opencode_target)"
+    fi
+fi
+if [[ -L "$opencode_dir" ]]; then
+    warning "Left $opencode_dir in place: it is a link, so the OpenCode config was not linked"
+else
+    mkdir -p "$opencode_dir"
+    link_file "$DOTFILES/opencode/opencode.json" "$opencode_dir/opencode.json" || LINK_FAILURE=1
+fi
+
 title "Linking agent hooks"
 typeset -A agent_hooks=(
     "$DOTFILES/codex/hooks.json" "$HOME/.codex/hooks.json"

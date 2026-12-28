@@ -112,6 +112,7 @@ brew "nmap"
 brew "nushell"
 brew "nvm"
 brew "ollama", restart_service: OS.mac? ? :changed : false
+brew "opencode"
 brew "ripgrep"
 brew "pkcs11-helper"
 brew "openvpn"
