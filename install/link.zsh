@@ -44,7 +44,7 @@ for destination in "${instruction_destinations[@]}"; do
 done
 
 title "Merging Antigravity settings"
-typeset agy_settings="$DOTFILES/antigravity/antigravity-settings.json" agy_merged
+typeset agy_settings="$DOTFILES/antigravity/antigravity-settings.json" agy_filter="$DOTFILES/antigravity/merge-settings.jq" agy_merged
 if ! command -v jq >/dev/null 2>&1; then
     warning "jq not found; skipping Antigravity settings"
 else
@@ -53,27 +53,7 @@ else
         destination="$destination/settings.json"
         mkdir -p "${destination:h}"
         [[ -s "$destination" ]] || print '{}' > "$destination"
-        if agy_merged="$(jq -s --arg home "$HOME" '
-            def expand_home:
-                if startswith("read_file(~/") then "read_file(" + $home + "/" + .[12:]
-                elif startswith("write_file(~/") then "write_file(" + $home + "/" + .[13:]
-                else . end;
-            .[0] as $l | .[1] as $t | ($l * $t)
-            | reduce ("allow", "ask", "deny") as $k (.;
-                if $t.permissions[$k] then
-                    .permissions[$k] = (($l.permissions[$k] // []) + $t.permissions[$k] | map(expand_home) | unique)
-                else . end)
-            | if .permissions.ask then
-                .permissions.ask -= ["command(git push)"]
-                | if .permissions.ask == [] then del(.permissions.ask) else . end
-            else . end
-            | if .permissions.deny then
-                .permissions.deny -= [
-                    "command(regex:\\bgit\\b.*\\bpush\\b.*(\\s|:)(refs/heads/)?(main|master)(\\s|$))",
-                    "command(regex:\\bgit\\b.*\\bpush\\b.*\\s(-f|-d|--force\\S*|--del\\S*|--mir\\S*|--pru\\S*)(\\s|$))",
-                    "command(regex:\\bgit\\b.*\\bpush\\b.*\\s[+:]\\S+)"
-                ]
-            else . end' "$destination" "$agy_settings")"; then
+        if agy_merged="$(jq -s --arg home "$HOME" -f "$agy_filter" "$destination" "$agy_settings")"; then
             if [[ "$agy_merged" == "$(<"$destination")" ]]; then
                 print "Antigravity settings already merged: $destination"
             elif print -r -- "$agy_merged" > "$destination.tmp" && chmod 600 "$destination.tmp" && mv -f "$destination.tmp" "$destination"; then
@@ -87,6 +67,21 @@ else
             LINK_FAILURE=1
         fi
     done
+fi
+
+title "Linking OpenCode config"
+typeset opencode_dir="$HOME/.config/opencode" opencode_target
+if [[ -L "$opencode_dir" && ! -e "$opencode_dir" ]]; then
+    opencode_target="$(readlink "$opencode_dir")"
+    if [[ "$opencode_target" == */config/opencode ]] && rm "$opencode_dir"; then
+        print "Removed stale link $opencode_dir (-> $opencode_target)"
+    fi
+fi
+if [[ -L "$opencode_dir" ]]; then
+    warning "Left $opencode_dir in place: it is a link, so the OpenCode config was not linked"
+else
+    mkdir -p "$opencode_dir"
+    link_file "$DOTFILES/opencode/opencode.json" "$opencode_dir/opencode.json" || LINK_FAILURE=1
 fi
 
 title "Linking agent hooks"
