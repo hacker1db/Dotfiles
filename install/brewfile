@@ -196,7 +196,6 @@ cask "alfred" if OS.mac?
 cask "android-ndk" if OS.mac?
 cask "android-platform-tools" if OS.mac?
 cask "basictex" if OS.mac?
-cask "blackhole-2ch" if OS.mac?
 cask "caido" if OS.mac?
 cask "chatgpt" if OS.mac?
 cask "claude" if OS.mac?
