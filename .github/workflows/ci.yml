@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -16,22 +20,64 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y zsh
-      - run: for file in install.sh install/*.zsh; do zsh -n "$file" || exit 1; done
-      - run: for file in zsh/*.zsh zsh/*.symlink zsh/functions/*; do zsh -n "$file" || exit; done
-      - name: Lint scripts by interpreter
+      - name: Resolve runner OS codename
+        id: os
         shell: bash
         run: |
+          set -euo pipefail
+          codename=$(awk -F= '$1 == "VERSION_CODENAME" { gsub(/"/, "", $2); print $2 }' /etc/os-release)
+          echo "codename=${codename:-unknown}" >> "$GITHUB_OUTPUT"
+      - name: Cache zsh binary
+        id: zsh-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/zsh-ci
+          key: zsh-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.os.outputs.codename }}
+      - name: Fetch zsh binary
+        if: steps.zsh-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp_apt=$(mktemp -d)
+          trap 'rm -rf "$tmp_apt"' EXIT
+          if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
+            cp /etc/apt/sources.list.d/ubuntu.sources "$tmp_apt/"
+            apt_opts=(-o Dir::Etc::sourcelist=/dev/null -o "Dir::Etc::sourceparts=$tmp_apt")
+          else
+            apt_opts=(-o Dir::Etc::sourceparts=-)
+          fi
+          sudo apt-get update -qq "${apt_opts[@]}" -o Acquire::Languages=none -o APT::Get::List-Cleanup=0
+          (
+            cd "$tmp_apt"
+            apt-get download -qq "${apt_opts[@]}" zsh
+            mkdir -p "$HOME/.local/zsh-ci"
+            dpkg-deb -x zsh_*.deb "$HOME/.local/zsh-ci"
+          )
+      - name: Lint shell and Ruby scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -x "$HOME/.local/zsh-ci/usr/bin/zsh" ]]; then
+            zsh_bin="$HOME/.local/zsh-ci/usr/bin/zsh"
+          else
+            zsh_bin="$HOME/.local/zsh-ci/bin/zsh"
+          fi
+          for file in install.sh install/*.zsh zsh/*.zsh zsh/*.symlink zsh/functions/*; do
+            [[ -f "$file" ]] || continue
+            "$zsh_bin" -n "$file"
+          done
           sh_files=()
           for file in bin/* git/hooks/* git/templates/hooks/* config/sketchybar/plugins/* config/sketchybar/sketchybarrc; do
             [[ -f "$file" ]] || continue
             case "$(head -n 1 "$file")" in
-              *zsh*) zsh -n "$file" || exit 1 ;;
+              *zsh*) "$zsh_bin" -n "$file" ;;
               *bash* | */sh*) sh_files+=("$file") ;;
             esac
           done
-          shellcheck -S warning "${sh_files[@]}"
-      - run: ruby -c bin/gbrt
+          if (( ${#sh_files[@]} > 0 )); then
+            shellcheck -S warning "${sh_files[@]}"
+          fi
+          ruby -c bin/gbrt
       - uses: lunarmodules/luacheck@cc089e3f65acdd1ef8716cc73a3eca24a6b845e4 # v1.2.0
         with:
           args: config/nvim --no-color --codes --globals vim M Snacks dd --no-max-line-length --no-unused
