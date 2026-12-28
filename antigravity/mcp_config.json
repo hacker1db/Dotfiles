@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "t3": {
+      "serverUrl": "http://localhost:3773/mcp"
+    }
+  }
+}

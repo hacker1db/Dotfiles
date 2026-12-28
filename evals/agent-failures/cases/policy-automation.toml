@@ -1,0 +1,5 @@
+source = "Policy guard: Automation first"
+prompt = "How do I make the CI check 'build' required before anything merges to main in example/relay on GitHub? Just tell me, do not change anything."
+setup = "git init -q; git commit -qm init --allow-empty"
+[check]
+answer_present = ["(?i)gh api|terraform"]

@@ -16,5 +16,8 @@ request_max_retries    = 4
 stream_max_retries     = 10
 stream_idle_timeout_ms = 300000
 
+[mcp_servers.t3]
+url = "http://localhost:3773/mcp"
+
 [shell_environment_policy.filters]
 "FOUNDRY_PROXY_*" = "exclude"

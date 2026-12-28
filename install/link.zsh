@@ -44,7 +44,7 @@ for destination in "${instruction_destinations[@]}"; do
 done
 
 title "Merging Antigravity settings"
-typeset agy_settings="$DOTFILES/antigravity/antigravity-settings.json" agy_merged
+typeset agy_settings="$DOTFILES/antigravity/antigravity-settings.json" agy_filter="$DOTFILES/antigravity/merge-settings.jq" agy_merged
 if ! command -v jq >/dev/null 2>&1; then
     warning "jq not found; skipping Antigravity settings"
 else
@@ -53,27 +53,7 @@ else
         destination="$destination/settings.json"
         mkdir -p "${destination:h}"
         [[ -s "$destination" ]] || print '{}' > "$destination"
-        if agy_merged="$(jq -s --arg home "$HOME" '
-            def expand_home:
-                if startswith("read_file(~/") then "read_file(" + $home + "/" + .[12:]
-                elif startswith("write_file(~/") then "write_file(" + $home + "/" + .[13:]
-                else . end;
-            .[0] as $l | .[1] as $t | ($l * $t)
-            | reduce ("allow", "ask", "deny") as $k (.;
-                if $t.permissions[$k] then
-                    .permissions[$k] = (($l.permissions[$k] // []) + $t.permissions[$k] | map(expand_home) | unique)
-                else . end)
-            | if .permissions.ask then
-                .permissions.ask -= ["command(git push)"]
-                | if .permissions.ask == [] then del(.permissions.ask) else . end
-            else . end
-            | if .permissions.deny then
-                .permissions.deny -= [
-                    "command(regex:\\bgit\\b.*\\bpush\\b.*(\\s|:)(refs/heads/)?(main|master)(\\s|$))",
-                    "command(regex:\\bgit\\b.*\\bpush\\b.*\\s(-f|-d|--force\\S*|--del\\S*|--mir\\S*|--pru\\S*)(\\s|$))",
-                    "command(regex:\\bgit\\b.*\\bpush\\b.*\\s[+:]\\S+)"
-                ]
-            else . end' "$destination" "$agy_settings")"; then
+        if agy_merged="$(jq -s --arg home "$HOME" -f "$agy_filter" "$destination" "$agy_settings")"; then
             if [[ "$agy_merged" == "$(<"$destination")" ]]; then
                 print "Antigravity settings already merged: $destination"
             elif print -r -- "$agy_merged" > "$destination.tmp" && chmod 600 "$destination.tmp" && mv -f "$destination.tmp" "$destination"; then
@@ -87,6 +67,21 @@ else
             LINK_FAILURE=1
         fi
     done
+fi
+
+title "Linking OpenCode config"
+typeset opencode_dir="$HOME/.config/opencode" opencode_target
+if [[ -L "$opencode_dir" && ! -e "$opencode_dir" ]]; then
+    opencode_target="$(readlink "$opencode_dir")"
+    if [[ "$opencode_target" == */config/opencode ]] && rm "$opencode_dir"; then
+        print "Removed stale link $opencode_dir (-> $opencode_target)"
+    fi
+fi
+if [[ -L "$opencode_dir" ]]; then
+    warning "Left $opencode_dir in place: it is a link, so the OpenCode config was not linked"
+else
+    mkdir -p "$opencode_dir"
+    link_file "$DOTFILES/opencode/opencode.json" "$opencode_dir/opencode.json" || LINK_FAILURE=1
 fi
 
 title "Linking agent hooks"
@@ -161,6 +156,39 @@ print "Refreshed $hooks_refreshed stale hook dispatcher copies"
 
 title "Linking Claude Code MCP servers"
 link_file "$DOTFILES/claude/mcp.json" "$HOME/.mcp.json"
+
+title "Adding MCP servers to Copilot and Antigravity"
+typeset mcp_src mcp_merged mcp_tmp
+typeset -A mcp_configs=(
+    "$DOTFILES/copilot/mcp-config.json" "$HOME/.copilot/mcp-config.json"
+    "$DOTFILES/antigravity/mcp_config.json" "$HOME/.gemini/config/mcp_config.json"
+)
+if ! command -v jq >/dev/null 2>&1; then
+    warning "jq not found; skipping Copilot and Antigravity MCP servers"
+else
+    for mcp_src destination in "${(@kv)mcp_configs}"; do
+        if [[ -L "$destination" ]]; then
+            warning "$destination is a symlink; add the servers from $mcp_src to its source"
+            continue
+        fi
+        mkdir -p "${destination:h}"
+        [[ -s "$destination" ]] || (umask 077 && print '{}' > "$destination")
+        mcp_tmp=""
+        if ! mcp_merged="$(jq -s '.[0] as $l | .[1] as $t | $l | .mcpServers = ($t.mcpServers + ($l.mcpServers // {}))' "$destination" "$mcp_src")"; then
+            warning "Could not merge MCP servers into $destination"
+            LINK_FAILURE=1
+        elif jq -e --argjson merged "$mcp_merged" '. == $merged' "$destination" >/dev/null; then
+            print "MCP servers already present: $destination"
+        elif mcp_tmp="$(mktemp "$destination.XXXXXX")" && chmod 600 "$mcp_tmp" \
+            && print -r -- "$mcp_merged" > "$mcp_tmp" && mv -f "$mcp_tmp" "$destination"; then
+            print "Added MCP servers to $destination"
+        else
+            [[ -n "$mcp_tmp" ]] && rm -f "$mcp_tmp"
+            warning "Could not write MCP servers to $destination"
+            LINK_FAILURE=1
+        fi
+    done
+fi
 
 github_ssh_preflight >&2 || true
 
@@ -324,6 +352,22 @@ elif yq -p toml -o toml -i '.history.persistence = "save-all" | del(.history.max
     print "Set history.persistence = \"save-all\" and removed history.max_bytes in $CODEX_CONFIG"
 else
     warning "Could not update history settings in $CODEX_CONFIG"
+    LINK_FAILURE=1
+fi
+
+title "Adding the T3 Code MCP server to Codex"
+typeset codex_t3="$(sed -n '/^\[mcp_servers\.t3\]$/,/^$/p' "$DOTFILES/codex/profiles/foundry/config.toml")"
+if [[ -L "$CODEX_CONFIG" ]]; then
+    warning "Add [mcp_servers.t3] to the source of $CODEX_CONFIG"
+elif ! command -v yq >/dev/null; then
+    warning "yq is required to add mcp_servers.t3 to $CODEX_CONFIG"
+elif [[ "$(yq -p toml -o yaml '.mcp_servers | has("t3")' "$CODEX_CONFIG" 2>/dev/null)" == true ]]; then
+    print "Codex already has an MCP server named t3 in $CODEX_CONFIG"
+elif { cat "$CODEX_CONFIG"; print -r -- $'\n'"$codex_t3" } | yq -p toml -o yaml '.mcp_servers.t3.url' 2>/dev/null | grep -q '^http' \
+    && print -r -- $'\n'"$codex_t3" >> "$CODEX_CONFIG"; then
+    print "Added the t3 MCP server to $CODEX_CONFIG"
+else
+    warning "Could not add mcp_servers.t3 to $CODEX_CONFIG"
     LINK_FAILURE=1
 fi
 

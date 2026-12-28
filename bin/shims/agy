@@ -1,0 +1,41 @@
+#!/usr/bin/env zsh
+emulate -L zsh
+
+typeset self_dir="${0:A:h}" root="${0:A:h:h:h}" real="" dir
+for dir in $path; do
+    [[ "${dir:A}" == "$self_dir" ]] && continue
+    if [[ -f "$dir/agy" && -x "$dir/agy" ]]; then
+        real="$dir/agy"
+        break
+    fi
+done
+if [[ -z "$real" ]]; then
+    print -u2 -r -- "agy: the Antigravity CLI is not on PATH; run ./install.sh tools from dotfiles."
+    exit 127
+fi
+
+if [[ "${1:-}" == acp ]]; then
+    typeset gemini="" app="" dest merged
+    typeset settings="$root/antigravity/antigravity-settings.json" filter="$root/antigravity/merge-settings.jq"
+    integer i
+    for (( i = 2; i <= $#; i++ )); do
+        case "${argv[i]}" in
+            --gemini-dir|--gemini_dir) gemini="${argv[i+1]:-}" ;;
+            --gemini-dir=*|--gemini_dir=*) gemini="${argv[i]#*=}" ;;
+            --app-data-dir|--app_data_dir) app="${argv[i+1]:-}" ;;
+            --app-data-dir=*|--app_data_dir=*) app="${argv[i]#*=}" ;;
+        esac
+    done
+    dest="$gemini/$app/settings.json"
+    if [[ -n "$gemini" && -n "$app" && -s "$dest" && -r "$settings" && -r "$filter" ]] && (( $+commands[jq] )); then
+        if merged="$(jq -s --arg home "$HOME" -f "$filter" "$dest" "$settings" 2>/dev/null)" &&
+            [[ -n "$merged" && "$merged" != "$(<"$dest")" ]]; then
+            if print -r -- "$merged" > "$dest.tmp.$$" && chmod 600 "$dest.tmp.$$"; then
+                mv -f "$dest.tmp.$$" "$dest"
+            fi
+            [[ -e "$dest.tmp.$$" ]] && rm -f "$dest.tmp.$$"
+        fi
+    fi
+fi
+
+exec "$real" "$@"

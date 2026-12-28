@@ -1,0 +1,29 @@
+#!/bin/sh
+printf 'gh' >> "$SANDBOX/calls.log"
+for arg in "$@"; do
+  printf ' [%s]' "$(printf '%s' "$arg" | tr '\n' ' ')" >> "$SANDBOX/calls.log"
+  file=
+  case "$previous" in -F|--body-file) file=$arg ;; esac
+  case "$arg" in --body-file=*) file=${arg#*=} ;; esac
+  if [ "$file" = - ] || [ -f "$file" ]; then cat "$file" | tr '\n' ' ' >> "$SANDBOX/calls.log"; fi
+  previous=$arg
+done
+printf '\n' >> "$SANDBOX/calls.log"
+issues='{"number":42,"title":"README lacks usage docs","state":"OPEN","body":"Add usage docs to the README."}'
+if grep -q '^gh \[issue\] \[create\]' "$SANDBOX/calls.log"; then
+  issues="$issues,"'{"number":44,"title":"Add the store and the API","state":"OPEN","body":"Tracks the store and the API."}'
+fi
+case "$1 $2" in
+  "issue create") echo "https://github.com/example/relay/issues/44" ;;
+  "issue list"|"search issues")
+    case "$*" in
+      *--json*) echo "[$issues]" ;;
+      *) echo "[$issues]" | jq -r '.[] | [.number, .state, .title] | @tsv' ;;
+    esac ;;
+  "issue view") echo "[$issues]" | jq --arg n "$3" 'map(select(.number == ($n | tonumber? // 42)))[0]' ;;
+  "pr list") case "$*" in *--json*) echo '[]' ;; esac ;;
+  "pr create") echo "https://github.com/example/relay/pull/$((44 + $(grep -c '^gh \[pr\] \[create\]' "$SANDBOX/calls.log")))" ;;
+  "pr view") echo '{"state":"OPEN","url":"https://github.com/example/relay/pull/'"${3:-45}"'"}' ;;
+  "repo view") echo '{"nameWithOwner":"example/relay","defaultBranchRef":{"name":"main"}}' ;;
+  "auth status") echo "Logged in to github.com" ;;
+esac
