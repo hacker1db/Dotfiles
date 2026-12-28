@@ -30,12 +30,14 @@ const DROP_REQUEST_HEADERS = new Set([
 ]);
 const DROP_RESPONSE_HEADERS = new Set(["connection", "keep-alive", "transfer-encoding", "content-encoding", "content-length"]);
 
-function readKey(signal) {
-    return new Promise((resolve, reject) => {
+let keyRead;
+
+function readKey() {
+    keyRead ??= new Promise((resolve, reject) => {
         const child = execFile(
             "op",
             ["read", "--no-newline", OP_REF],
-            { timeout: OP_TIMEOUT_MS, signal, env: { ...process.env, OP_FORMAT: "" } },
+            { timeout: OP_TIMEOUT_MS, env: { ...process.env, OP_FORMAT: "" } },
             (err, stdout) => {
                 const key = String(stdout ?? "").trim();
                 if (err || !key) reject(new Error("1Password read failed"));
@@ -43,7 +45,11 @@ function readKey(signal) {
             },
         );
         child.stdin?.end();
+    }).catch((err) => {
+        keyRead = undefined;
+        throw err;
     });
+    return keyRead;
 }
 
 function authorized(header) {
@@ -76,7 +82,7 @@ const server = createServer(async (req, res) => {
 
     let key;
     try {
-        key = await readKey(abort.signal);
+        key = await readKey();
     } catch {
         return fail(res, 502, "could not read the SubQ API key from 1Password (is op signed in?)");
     }
@@ -104,6 +110,8 @@ const server = createServer(async (req, res) => {
     } finally {
         delete headers.authorization;
     }
+
+    if (upstream.status === 401 || upstream.status === 403) keyRead = undefined;
 
     const outHeaders = {};
     upstream.headers.forEach((value, name) => {
