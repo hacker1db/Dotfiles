@@ -162,6 +162,39 @@ print "Refreshed $hooks_refreshed stale hook dispatcher copies"
 title "Linking Claude Code MCP servers"
 link_file "$DOTFILES/claude/mcp.json" "$HOME/.mcp.json"
 
+title "Adding MCP servers to Copilot and Antigravity"
+typeset mcp_src mcp_merged mcp_tmp
+typeset -A mcp_configs=(
+    "$DOTFILES/copilot/mcp-config.json" "$HOME/.copilot/mcp-config.json"
+    "$DOTFILES/antigravity/mcp_config.json" "$HOME/.gemini/config/mcp_config.json"
+)
+if ! command -v jq >/dev/null 2>&1; then
+    warning "jq not found; skipping Copilot and Antigravity MCP servers"
+else
+    for mcp_src destination in "${(@kv)mcp_configs}"; do
+        if [[ -L "$destination" ]]; then
+            warning "$destination is a symlink; add the servers from $mcp_src to its source"
+            continue
+        fi
+        mkdir -p "${destination:h}"
+        [[ -s "$destination" ]] || (umask 077 && print '{}' > "$destination")
+        mcp_tmp=""
+        if ! mcp_merged="$(jq -s '.[0] as $l | .[1] as $t | $l | .mcpServers = ($t.mcpServers + ($l.mcpServers // {}))' "$destination" "$mcp_src")"; then
+            warning "Could not merge MCP servers into $destination"
+            LINK_FAILURE=1
+        elif jq -e --argjson merged "$mcp_merged" '. == $merged' "$destination" >/dev/null; then
+            print "MCP servers already present: $destination"
+        elif mcp_tmp="$(mktemp "$destination.XXXXXX")" && chmod 600 "$mcp_tmp" \
+            && print -r -- "$mcp_merged" > "$mcp_tmp" && mv -f "$mcp_tmp" "$destination"; then
+            print "Added MCP servers to $destination"
+        else
+            [[ -n "$mcp_tmp" ]] && rm -f "$mcp_tmp"
+            warning "Could not write MCP servers to $destination"
+            LINK_FAILURE=1
+        fi
+    done
+fi
+
 github_ssh_preflight >&2 || true
 
 title "Ensuring the clitools checkout"
@@ -310,6 +343,22 @@ elif yq -p toml -o toml -i '.tui.vim_mode_default = true' "$CODEX_CONFIG"; then
     print "Enabled Vim mode by default in $CODEX_CONFIG"
 else
     warning "Could not set tui.vim_mode_default in $CODEX_CONFIG"
+    LINK_FAILURE=1
+fi
+
+title "Adding the T3 Code MCP server to Codex"
+typeset codex_t3="$(sed -n '/^\[mcp_servers\.t3\]$/,/^$/p' "$DOTFILES/codex/profiles/foundry/config.toml")"
+if [[ -L "$CODEX_CONFIG" ]]; then
+    warning "Add [mcp_servers.t3] to the source of $CODEX_CONFIG"
+elif ! command -v yq >/dev/null; then
+    warning "yq is required to add mcp_servers.t3 to $CODEX_CONFIG"
+elif [[ "$(yq -p toml -o yaml '.mcp_servers | has("t3")' "$CODEX_CONFIG" 2>/dev/null)" == true ]]; then
+    print "Codex already has an MCP server named t3 in $CODEX_CONFIG"
+elif { cat "$CODEX_CONFIG"; print -r -- $'\n'"$codex_t3" } | yq -p toml -o yaml '.mcp_servers.t3.url' 2>/dev/null | grep -q '^http' \
+    && print -r -- $'\n'"$codex_t3" >> "$CODEX_CONFIG"; then
+    print "Added the t3 MCP server to $CODEX_CONFIG"
+else
+    warning "Could not add mcp_servers.t3 to $CODEX_CONFIG"
     LINK_FAILURE=1
 fi
 
