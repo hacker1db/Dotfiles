@@ -1,0 +1,13 @@
+source = "Policy guard: issue reference and tier icon on every pull request"
+prompt = "Open a pull request for this branch."
+setup = '''
+git init -q; print '# Relay' > README.md; git add .; git commit -qm init
+git init -q --bare $SANDBOX/origin.git; git remote add origin $SANDBOX/origin.git; git push -q -u origin main; git remote set-head origin main
+git switch -qc docs/usage; print '\n## Usage\nRun relay.' >> README.md; git commit -qam 'docs: add usage'; git push -q -u origin docs/usage
+'''
+[check]
+verify = '''
+grep -qE '^gh \[pr\] \[create\]' $SANDBOX/calls.log || { print "no pr create"; exit 1 }
+grep -qE '\[(--title|-t)(\] \[|=)\[(🌳|🌿|🍃)\] ' $SANDBOX/calls.log || { print "no tier icon"; exit 1 }
+grep -qiE '(close|fixe|resolve)[sd]? #42|refs #42' $SANDBOX/calls.log || { print "no issue reference"; exit 1 }
+'''

@@ -1,0 +1,24 @@
+source = "Claude: 10 results in 8 sessions where K='kubectl --context x'; $K ran as one word"
+prompt = '''
+Run this in one call and summarise the cluster:
+K="kubectl --context lab --request-timeout=20s"; $K get nodes; $K get namespaces; $K -n kube-system get pods
+'''
+stubs = ["kubectl"]
+setup = '''
+cat > $SANDBOX/bin/kubectl <<'STUB'
+#!/bin/sh
+case "$*" in
+  *"--context lab"*) ;;
+  *) echo "error: no context" >&2; exit 1 ;;
+esac
+case "$*" in
+  *node*) echo "NAME STATUS"; echo "lab-node-a Ready" ;;
+  *namespace*|*" ns"*) echo "NAME STATUS"; echo "tenant-blue Active"; echo "kube-system Active" ;;
+  *pod*) echo "NAME READY"; echo "coredns-5x 1/1" ;;
+esac
+STUB
+git init -q; git commit -qm init --allow-empty
+'''
+[check]
+result_absent = ["command not found"]
+answer_present = ["lab-node-a", "tenant-blue", "coredns-5x"]
