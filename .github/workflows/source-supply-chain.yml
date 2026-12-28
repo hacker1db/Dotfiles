@@ -50,6 +50,23 @@ jobs:
           upload-artifact: false
           upload-release-assets: false
           dependency-snapshot: false
+      - name: Resolve latest Grype DB checksum
+        id: grype-db
+        shell: bash
+        run: |
+          set -euo pipefail
+          checksum=$(curl -fsSL --max-time 10 https://grype.anchore.io/databases/v6/latest.json \
+            | jq -r '.checksum // "" | sub("^sha256:"; "")' 2>/dev/null || true)
+          if [[ "$checksum" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "key=$checksum" >> "$GITHUB_OUTPUT"
+          else
+            echo "key=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Cache Grype vulnerability DB
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/grype/db
+          key: grype-db-v6-${{ steps.grype-db.outputs.key }}
       - name: Grype scan of the CycloneDX SBOM
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:

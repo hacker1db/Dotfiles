@@ -3,6 +3,7 @@
   "agentMode": "auto",
   "colorScheme": "tokyo night",
   "enableTerminalSandbox": true,
+  "historySize": -1,
   "toolPermission": "proceed-in-sandbox",
   "permissions": {
     "allow": [

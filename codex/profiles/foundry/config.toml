@@ -1,6 +1,9 @@
 model          = "gpt-6.1-sol"
 model_provider = "foundry"
 
+[history]
+persistence = "save-all"
+
 [tui]
 vim_mode_default = true
 

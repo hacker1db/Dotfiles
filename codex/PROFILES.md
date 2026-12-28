@@ -12,7 +12,7 @@ login, plugins, or connectors, and nothing machine- or work-specific is committe
 The `*c` aliases resume the most recent session (`resume --last`) in that profile's home. Pick
 another deployment per run with `xf -m gpt-6-luna`.
 
-Both CLI profiles start new sessions with Vim keybindings in the composer.
+Both CLI profiles start new sessions with Vim keybindings in the composer. The Foundry template pins `history.persistence = "save-all"`, and the link step ensures the personal `config.toml` does not restrict `history.persistence` or cap `history.max_bytes` (Codex has no documented automatic age-based session cleanup).
 Press `Ctrl+G` to edit a prompt in Neovim from Zsh, or set `VISUAL` to choose another editor.
 The link step sets the personal profile's Vim default in its local `config.toml`.
 

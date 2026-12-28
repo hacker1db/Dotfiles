@@ -87,6 +87,7 @@
     }
   },
   "enabledMcpjsonServers": ["playwright", "t3"],
+  "cleanupPeriodDays": 365,
   "plansDirectory": "~/notes/SecondBrain/4.Resources/plans",
   "effortLevel": "high",
   "autoCompactEnabled": false,
