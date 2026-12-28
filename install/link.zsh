@@ -103,6 +103,8 @@ for hook_src destination in "${(@kv)agent_hooks}"; do
     link_file "$hook_src" "$destination"
 done
 
+configure_copilot || LINK_FAILURE=1
+
 title "Linking Pi agent extensions"
 typeset pi_agent_dir="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}" pi_settings="$DOTFILES/pi/settings.json" pi_extension pi_merged pi_tmp
 mkdir -p "$pi_agent_dir/extensions"

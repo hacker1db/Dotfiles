@@ -28,4 +28,6 @@ if command -v readwise >/dev/null 2>&1; then
     fi
 fi
 
+configure_copilot || exit 1
+
 success "Node global tools setup complete"
