@@ -3,12 +3,14 @@ import { randomBytes } from "node:crypto";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import type { ModelsStoreEntry, RefreshModelsContext } from "@earendil-works/pi-ai";
 import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const PROVIDER_ID = "subq";
 const DEFAULT_OP_REF = "op://Automation/subq/credential";
 const PROXY_START_TIMEOUT_MS = 10_000;
+const CATALOG_MAX_AGE_SECONDS = 24 * 60 * 60;
 
 const CHAT_MODEL_PREFIX = "subq-savant";
 const DECISION_MODEL_PREFIX = "subq-snap";
@@ -72,6 +74,21 @@ function displayName(id: string): string {
     if (!family) return id;
     const title = family === "savant" ? "SubQ Savant" : "SubQ Snap";
     return version === "latest" ? `${title} (latest)` : `${title} ${version}`;
+}
+
+function validIds(entries: ReadonlyArray<{ id?: unknown }>): string[] {
+    return entries
+        .map((entry) => entry.id)
+        .filter((id): id is string => typeof id === "string" && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(id));
+}
+
+function modelsFromIds(ids: string[]) {
+    const savant = ids.filter((id) => id.startsWith(CHAT_MODEL_PREFIX));
+    const snap = ids.filter((id) => id.startsWith(DECISION_MODEL_PREFIX));
+    return [
+        ...(savant.length ? savant.map((id) => savantModel(id, displayName(id))) : STATIC_SAVANT),
+        ...(snap.length ? snap.map((id) => snapModel(id, displayName(id))) : STATIC_SNAP),
+    ];
 }
 
 function startProxy(token: string, opRef: string): Promise<{ child: ChildProcess; port: number }> {
@@ -143,25 +160,28 @@ export default async function subq(pi: ExtensionAPI) {
         models: STATIC_MODELS,
         classifiers: { "typesafe-system-one": { classify: systemOneClassify } },
 
-        async refreshModels({ signal }: { signal: AbortSignal }) {
+        async refreshModels(context: RefreshModelsContext) {
+            const saved = modelsFromIds(validIds(context.stored?.models ?? []));
+            const age = Date.now() / 1000 - (context.stored?.checkedAt ?? 0);
+            const fresh = context.stored !== undefined && age >= 0 && age < CATALOG_MAX_AGE_SECONDS;
+            if (!context.allowNetwork || (fresh && !context.force)) return saved;
             try {
                 const res = await fetch(`${baseUrl}/models`, {
                     headers: { Authorization: `Bearer ${token}` },
-                    signal,
+                    signal: context.signal,
                 });
-                if (!res.ok) return STATIC_MODELS;
-                const body = (await res.json()) as { data?: Array<{ id?: string }> };
-                const ids = (body.data ?? [])
-                    .map((m) => m.id)
-                    .filter((id): id is string => typeof id === "string" && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(id));
-                const savant = ids.filter((id) => id.startsWith(CHAT_MODEL_PREFIX));
-                const snap = ids.filter((id) => id.startsWith(DECISION_MODEL_PREFIX));
-                return [
-                    ...(savant.length ? savant.map((id) => savantModel(id, displayName(id))) : STATIC_SAVANT),
-                    ...(snap.length ? snap.map((id) => snapModel(id, displayName(id))) : STATIC_SNAP),
-                ];
+                if (!res.ok) return saved;
+                const body = (await res.json()) as { data?: Array<{ id?: unknown }> };
+                const ids = validIds(body.data ?? []);
+                await context.publish({
+                    persist: {
+                        models: ids.map((id) => ({ id, name: displayName(id) })) as unknown as ModelsStoreEntry["models"],
+                        checkedAt: Math.floor(Date.now() / 1000),
+                    },
+                });
+                return modelsFromIds(ids);
             } catch {
-                return STATIC_MODELS;
+                return saved;
             }
         },
     });
