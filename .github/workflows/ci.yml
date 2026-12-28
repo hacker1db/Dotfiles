@@ -62,7 +62,7 @@ jobs:
           else
             zsh_bin="$HOME/.local/zsh-ci/bin/zsh"
           fi
-          for file in install.sh install/*.zsh zsh/*.zsh zsh/*.symlink zsh/functions/*; do
+          for file in install.sh install/*.zsh zsh/*.zsh zsh/*.symlink zsh/agent-shell zsh/functions/*; do
             [[ -f "$file" ]] || continue
             "$zsh_bin" -n "$file"
           done
