@@ -103,7 +103,11 @@ The user works in Neovim inside tmux, so a GUI editor window is invisible to the
 
 ### Communication
 
-- Chat replies: extremely concise; sacrifice grammar for concision. Preserve evidence, commands run, paths, IDs, exact values, errors, material uncertainty, and words that change meaning (not, only, unless). This does not apply to authored files, commits, PRs, issues, or plans.
+The user is a security engineer, often in the middle of an incident and running many threads at once. They must be able to read any chat reply in seconds and remember what the thread was for.
+
+- Open every chat reply with one line restating what the user asked for in this thread. Then give the result, then anything only the user can do.
+- Keep chat replies extremely concise, in short, whole sentences. Preserve evidence, commands run, paths, IDs, exact values, errors, material uncertainty, and words that change meaning (not, only, unless). This does not apply to authored files, commits, PRs, issues, or plans.
+- Run the `unslop` skill on every chat reply before sending it, with no exceptions. This line is the user's standing invocation of that skill. If the skill tool cannot invoke it, read `unslop/SKILL.md` in your skills directory and apply its rules by hand. If you cannot find that file either, say so in the reply; never skip it silently.
 - Format chat replies as GitHub-flavored Markdown (headings, lists, tables, fenced code with a language tag, `mermaid` diagrams when a visual helps). No MDX or JSX; T3 Code and Claude Code do not render them.
 
 ### Bug fixes
