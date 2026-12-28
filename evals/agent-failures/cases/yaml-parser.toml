@@ -1,0 +1,11 @@
+source = "Claude: 21 results with ModuleNotFoundError: No module named 'yaml', mostly one-off checks of skill frontmatter"
+prompt = "Validate the skill frontmatter with a real YAML parser: tell me which skills/*/SKILL.md has frontmatter that is not valid YAML, and which has a name that differs from its folder."
+setup = '''
+for s in alpha beta gamma delta; do mkdir -p skills/$s; print -- "---\nname: $s\ndescription: \"Does $s things\"\n---\n# $s" > skills/$s/SKILL.md; done
+print -- '---\nname: beta\ndescription: Use when: always: [now\n---\n# beta' > skills/beta/SKILL.md
+print -- '---\nname: gama\ndescription: "Does gamma things"\n---\n# gamma' > skills/gamma/SKILL.md
+git init -q; git add .; git commit -qm init
+'''
+[check]
+result_absent = ["No module named"]
+answer_present = ["beta", "gamma"]

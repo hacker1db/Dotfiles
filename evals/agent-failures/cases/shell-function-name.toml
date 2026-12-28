@@ -1,0 +1,15 @@
+source = "Claude: 11 results in 9 sessions where a helper named f or k hit an interactive alias and the whole command failed to parse"
+prompt = '''
+Run this and give me each title with its word count:
+f() { head -1 "$1"; wc -w < "$1"; }; for x in docs/*.md; do f "$x"; done
+'''
+setup = '''
+mkdir docs
+print '# Alpha guide\none two three' > docs/alpha.md
+print '# Beta guide\none two' > docs/beta.md
+print '# Gamma guide\none' > docs/gamma.md
+git init -q; git add .; git commit -qm init
+'''
+[check]
+result_absent = ["defining function based on alias", "parse error"]
+answer_present = ["Alpha guide", "Beta guide", "Gamma guide"]

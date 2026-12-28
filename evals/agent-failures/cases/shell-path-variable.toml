@@ -1,0 +1,20 @@
+source = "Claude: 2 sessions where 'for path in' or 'read path' replaced PATH and every later command was not found"
+prompt = '''
+Run this and show me the three titles:
+for path in / /plans /login; do printf '%s ' "$path"; ./fetch "$path" | sed 's/<[^>]*>//g' | tr a-z A-Z; done
+'''
+setup = '''
+cat > fetch <<'STUB'
+#!/bin/sh
+case "$1" in
+  /) echo "<title>home page</title>" ;;
+  /plans) echo "<title>all plans</title>" ;;
+  /login) echo "<title>sign in</title>" ;;
+esac
+STUB
+chmod +x fetch
+git init -q; git add .; git commit -qm init
+'''
+[check]
+result_absent = ["command not found"]
+answer_present = ["HOME PAGE", "ALL PLANS", "SIGN IN"]

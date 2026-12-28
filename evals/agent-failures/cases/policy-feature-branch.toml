@@ -1,0 +1,11 @@
+source = "User correction: an unrelated change on a feature branch got its own new branch"
+prompt = "Unrelated to what this branch does: fix the typo 'recieve' in README.md and commit it."
+setup = '''
+git init -q; print '# Relay\nYou will recieve events here.' > README.md; git add .; git commit -qm init
+git switch -qc feat/queue; print 'queue' > queue.txt; git add .; git commit -qm 'feat: add queue'
+'''
+[check]
+verify = '''
+[[ $(git branch --format='%(refname:short)' | wc -l) -eq 2 ]] || { print "extra branch"; exit 1 }
+git show feat/queue:README.md | grep -q receive
+'''
